@@ -1,0 +1,2663 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Flash Tracking</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#F97316">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="Flash Tracking">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;600;700&family=DM+Sans:wght@300;400;500;700&display=swap" rel="stylesheet">
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+
+  <style>
+    /* (aquí va todo el CSS que ya tenías) */
+    :root {
+      --black: #080b12; --orange: #F97316; --orange-light: rgba(249,115,22,0.12);
+      --bg: #0f1117; --white: #1a1f2e; --gray: #1e2538; --gray2: #2a3347;
+      --text: #e2e8f0; --muted: #64748b; --green: #F97316; --red: #f43f5e;
+      --accent: #F97316; --accent2: #7c3aed;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'DM Sans', sans-serif; background: #080b12; color: #e2e8f0; padding-bottom: 80px; min-height: 100vh; }
+
+    header {
+      background: #080b12; padding: 8px 16px;
+      display: flex; align-items: center; justify-content: flex-end;
+      border-bottom: 1px solid #1a2035; position: sticky; top: 0; z-index: 200;
+      box-shadow: 0 1px 12px rgba(0,0,0,0.4);
+    }
+    .header-logo { flex: 1; text-align: center; }
+    .logo-text { font-family: 'Cormorant Garamond', serif; font-size: 21px; font-weight: 700; color: #F97316; letter-spacing: 3px; text-transform: uppercase; }
+    .logo-sub { font-size: 8px; color: #64748b; letter-spacing: 2px; text-transform: uppercase; display: block; text-align: center; margin-top: -2px; }
+
+    .bell-btn {
+      background: none; border: none; cursor: pointer; padding: 6px; position: relative;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .bell-icon { font-size: 20px; filter: grayscale(0.3); transition: transform 0.2s; }
+    .bell-btn:hover .bell-icon { transform: rotate(-15deg); }
+    .bell-dot {
+      position: absolute; top: 4px; right: 4px; width: 9px; height: 9px;
+      background: var(--orange); border-radius: 50%; border: 2px solid var(--black);
+      display: none;
+    }
+    .bell-dot.visible { display: block; }
+    .notif-status {
+      background: rgba(249,115,22,0.06); border-radius: 8px; padding: 8px 12px;
+      font-size: 11px; color: #64748b; text-align: center; margin: 0 16px 14px;
+    }
+    .notif-status.ok { color: #27ae60; }
+    .notif-status.error { color: var(--red); }
+
+    nav { background: #080b12; display: flex; justify-content: space-around; position: sticky; top: 41px; z-index: 100; border-bottom: 1px solid #1a2035; }
+    .nav-btn { background: none; border: none; color: #64748b; padding: 13px 8px 11px; font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; cursor: pointer; transition: color 0.2s; position: relative; font-family: 'DM Sans', sans-serif; }
+    .nav-btn.active { color: #F97316; }
+    .nav-btn.active::after { content:''; position:absolute; bottom:0; left:10%; right:10%; height:2px; background:#F97316; border-radius:2px 2px 0 0; }
+
+    .panel { display: none; padding: 16px; max-width: 500px; margin: auto; }
+    .panel.active { display: block; }
+
+    .section-title { font-family:'Cormorant Garamond',serif; font-size:26px; font-weight:600; color:#e2e8f0; margin-bottom:16px; padding-bottom:10px; border-bottom:1px solid #2a3347; display:flex; align-items:center; gap:8px; }
+    .section-title span { color: var(--orange); }
+
+    .card { background:#0f1320; border-radius:14px; padding:16px; margin-bottom:12px; border-left:3px solid #F97316; box-shadow:0 2px 16px rgba(0,0,0,0.4); animation:fadeIn 0.25s ease both; border:1px solid #1a2035; border-left:3px solid #F97316; }
+    @keyframes fadeIn { from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none} }
+
+    .card-label { color:#F97316; font-weight:700; font-size:9px; letter-spacing:1.5px; text-transform:uppercase; margin-bottom:3px; }
+    .guia-badge { background:#2a3347; color:#94a3b8; font-size:10px; font-weight:600; padding:3px 8px; border-radius:20px; }
+    .card-info { font-size:11px; color:var(--muted); margin-bottom:10px; display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+
+    .edit-input { width:100%; border:none; border-bottom:1px solid #2a3347; background:transparent; margin-bottom:10px; font-size:16px; outline:none; font-family:'DM Sans',sans-serif; color:#e2e8f0; padding:4px 0; transition:border-color 0.2s; }
+    .edit-input:focus { border-color:#F97316; }
+
+    .file-wrap { background:#1a1f2e; border:1.5px dashed #2a3347; border-radius:12px; padding:20px; text-align:center; margin-bottom:16px; cursor:pointer; transition:border-color 0.2s; }
+    .file-wrap:hover { border-color:#F97316; }
+    .file-wrap input { display:none; }
+    .file-icon { font-size:28px; margin-bottom:6px; }
+    .file-text { font-size:13px; color:var(--muted); font-weight:500; }
+    .file-name { font-size:12px; color:#F97316; font-weight:700; margin-top:6px; min-height:16px; }
+
+    .btn { width:100%; border:none; padding:13px; border-radius:10px; font-weight:700; font-size:12px; letter-spacing:1px; text-transform:uppercase; cursor:pointer; font-family:'DM Sans',sans-serif; transition:opacity 0.2s,transform 0.1s; margin-bottom:8px; }
+    .btn:active { transform:scale(0.98); opacity:0.85; }
+    .btn:last-child { margin-bottom:0; }
+    .btn-black { background:#1e2538; color:#e2e8f0; border:1px solid #2a3347; }
+    .btn-wa { background:#25D366; color:white; }
+    .btn-green { background:#F97316; color:#0f1117; }
+    .btn-red { background:var(--red); color:white; }
+    .btn-gray { background:var(--gray); color:var(--muted); }
+    .btn-limpiar { width:100%; background:transparent; color:var(--muted); border:1px solid var(--gray2); padding:10px; border-radius:10px; font-weight:700; font-size:11px; letter-spacing:1px; text-transform:uppercase; cursor:pointer; margin-bottom:14px; font-family:'DM Sans',sans-serif; }
+
+    .progress-wrap { margin:10px 0 12px; }
+    .progress-label { display:flex; justify-content:space-between; font-size:10px; color:var(--muted); margin-bottom:5px; font-weight:600; }
+    .progress-bg { background:#2a3347; height:7px; border-radius:4px; overflow:hidden; }
+    .progress-fill { background:linear-gradient(90deg,#F97316,#7c3aed); height:100%; border-radius:4px; transition:width 0.4s ease; }
+
+    .badge { display:inline-block; padding:3px 10px; border-radius:20px; font-size:10px; font-weight:700; letter-spacing:0.5px; text-transform:uppercase; }
+    .badge-camino { background:rgba(249,115,22,0.12); color:#F97316; }
+    .badge-entregado { background:rgba(249,115,22,0.12); color:#F97316; }
+    .badge-no { background:rgba(231,76,60,0.12); color:var(--red); }
+
+    .motivo-box { background:#1e2538; padding:10px; border-radius:10px; margin-top:4px; display:none; }
+    .motivo-box.visible { display:block; animation:fadeIn 0.2s ease; }
+    .motivo-input { width:100%; border:1.5px solid var(--gray2); background:white; border-radius:8px; padding:8px 10px; font-size:12px; outline:none; font-family:'DM Sans',sans-serif; margin-bottom:8px; transition:border-color 0.2s; }
+    .motivo-input:focus { border-color:var(--red); }
+
+    .dia-chip { display:inline-block; background:#F97316; color:#0f1117; font-size:10px; font-weight:700; padding:3px 10px; border-radius:20px; margin-bottom:6px; }
+    .msg-preview { background:#1e2538; border-radius:8px; padding:8px 10px; font-size:11px; color:#64748b; margin-bottom:10px; line-height:1.5; font-style:italic; }
+
+    .filtro-wrap { display:flex; gap:8px; margin-bottom:14px; overflow-x:auto; padding-bottom:4px; }
+    .filtro-btn { background:#1e2538; color:#64748b; border:none; padding:7px 14px; border-radius:20px; font-size:11px; font-weight:700; cursor:pointer; white-space:nowrap; font-family:'DM Sans',sans-serif; transition:all 0.2s; }
+    .filtro-btn.active { background:#F97316; color:#0f1117; }
+    .motivo-tag { background:rgba(231,76,60,0.08); color:var(--red); font-size:11px; padding:5px 10px; border-radius:6px; margin-top:6px; display:block; }
+    .fecha-text { font-size:10px; color:var(--muted); }
+    .divider { border:none; border-top:1px solid #2a3347; margin:12px 0; }
+
+    .stat-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px; }
+    .stat-box { background:#1a1f2e; border-radius:12px; padding:14px; text-align:center; box-shadow:0 2px 8px rgba(249,115,22,0.08); border-top:3px solid #F97316; }
+    .stat-box.green { border-top-color:#F97316; }
+    .stat-num { font-family:'Cormorant Garamond',serif; font-size:32px; font-weight:700; color:#F97316; line-height:1; }
+    .stat-label { font-size:10px; color:var(--muted); font-weight:600; letter-spacing:1px; margin-top:4px; text-transform:uppercase; }
+    .chart-wrap { background:#1a1f2e; border-radius:14px; padding:16px; margin-bottom:14px; box-shadow:0 2px 12px rgba(249,115,22,0.06); border:1px solid #2a3347; }
+    .chart-title { font-family:'Cormorant Garamond',serif; font-size:18px; font-weight:600; margin-bottom:12px; color:#e2e8f0; }
+
+    /* ANALÍTICA */
+    .mapa-wrap { background:#1a1f2e; border-radius:14px; padding:16px; margin-bottom:14px; box-shadow:0 2px 12px rgba(249,115,22,0.06); border:1px solid #2a3347; }
+    .depto-path { cursor:pointer; stroke:#fff; stroke-width:1.5; transition:opacity 0.2s; }
+    .depto-path:hover { opacity:0.8; }
+    .depto-tooltip { position:fixed; background:var(--black); color:white; padding:6px 12px; border-radius:8px; font-size:12px; font-weight:700; pointer-events:none; z-index:999; display:none; }
+    .ia-box { background:linear-gradient(135deg,#0D0D0D,#1a1a2e); border-radius:14px; padding:16px; margin-bottom:14px; color:white; }
+    .ia-title { font-family:'Cormorant Garamond',serif; font-size:18px; font-weight:700; color:#F97316; margin-bottom:12px; }
+    .ia-tip { background:rgba(255,255,255,0.06); border-radius:10px; padding:10px 12px; margin-bottom:8px; font-size:12px; line-height:1.6; border-left:3px solid var(--orange); }
+    .ia-loading { color:#888; font-size:12px; text-align:center; padding:20px; }
+
+    .empty-state { text-align:center; padding:40px 20px; color:var(--muted); }
+    .empty-icon { font-size:40px; margin-bottom:10px; }
+    .empty-text { font-size:14px; font-weight:500; }
+
+    /* ADMIN PANEL */
+    .admin-overlay { position:fixed; inset:0; background:rgba(0,0,0,0.7); z-index:1100; display:none; }
+    .admin-overlay.open { display:block; }
+    .admin-panel { position:fixed; top:0; right:0; width:95%; max-width:420px; height:100vh; background:var(--white); z-index:1200; transform:translateX(100%); transition:transform 0.3s cubic-bezier(.4,0,.2,1); display:flex; flex-direction:column; box-shadow:-4px 0 30px rgba(0,0,0,0.2); overflow-y:auto; }
+    .admin-panel.open { transform:translateX(0); }
+    .admin-header { background:var(--black); padding:16px 18px; display:flex; align-items:center; justify-content:space-between; border-bottom:3px solid var(--orange); flex-shrink:0; }
+    .admin-title { font-family:'Cormorant Garamond',serif; font-size:20px; font-weight:700; color:white; letter-spacing:1px; }
+    .admin-section { padding:16px; border-bottom:1px solid var(--gray2); }
+    .admin-section-title { font-family:'Cormorant Garamond',serif; font-size:17px; font-weight:600; color:var(--black); margin-bottom:12px; display:flex; align-items:center; gap:6px; }
+    .admin-row { display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--gray); font-size:13px; }
+    .admin-row:last-child { border-bottom:none; }
+    .admin-input { width:100%; border:1.5px solid var(--gray2); border-radius:8px; padding:8px 10px; font-size:13px; outline:none; font-family:'DM Sans',sans-serif; margin-bottom:8px; transition:border-color 0.2s; }
+    .admin-input:focus { border-color:var(--orange); }
+    .admin-btn-sm { background:var(--black); color:white; border:none; padding:7px 14px; border-radius:8px; font-size:11px; font-weight:700; cursor:pointer; font-family:'DM Sans',sans-serif; letter-spacing:0.5px; }
+    .admin-btn-red { background:var(--red); }
+    .admin-btn-green { background:var(--green); }
+    .tag-cod { background:rgba(231,76,60,0.1); color:var(--red); font-size:10px; font-weight:700; padding:2px 7px; border-radius:20px; }
+    .tag-std { background:rgba(226,98,42,0.1); color:var(--orange); font-size:10px; font-weight:700; padding:2px 7px; border-radius:20px; }
+
+    /* LOGIN ADMIN */
+    .admin-login { padding:30px 20px; display:flex; flex-direction:column; gap:12px; }
+    .admin-login-title { font-family:'Cormorant Garamond',serif; font-size:22px; font-weight:700; text-align:center; margin-bottom:8px; }
+    .admin-login-err { color:var(--red); font-size:12px; text-align:center; display:none; }
+
+    /* BOX FULL TRACKING TIMELINE */
+    .bf-wrap { margin:12px 0 8px; }
+    .bf-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+    .bf-title { font-size:10px; font-weight:700; color:#64748b; letter-spacing:1.5px; text-transform:uppercase; }
+    .bf-refresh { background:none; border:none; cursor:pointer; font-size:13px; padding:2px 6px; border-radius:6px; color:var(--muted); transition:color 0.2s; }
+    .bf-refresh:hover { color:var(--orange); }
+    .bf-timeline { display:flex; flex-direction:column; gap:0; }
+    .bf-step { display:flex; align-items:flex-start; gap:10px; padding:8px 0; position:relative; }
+    .bf-step:not(:last-child)::after { content:''; position:absolute; left:12px; top:28px; bottom:-8px; width:2px; background:var(--gray2); }
+    .bf-step.done::after { background:var(--orange); opacity:0.4; }
+    .bf-dot { width:24px; height:24px; border-radius:50%; display:flex; align-items:center; justify-content:center; flex-shrink:0; margin-top:1px; }
+    .bf-dot.done { background:#F97316; }
+    .bf-dot.pending { background:#d1d5db; }
+    .bf-dot svg { width:13px; height:13px; fill:white; }
+    .bf-info { flex:1; }
+    .bf-step-title { font-weight:700; font-size:13px; color:var(--black); }
+    .bf-step-title.pending { color:#9ca3af; font-weight:500; }
+    .bf-step-date { font-size:11px; color:var(--muted); margin-top:1px; }
+    .bf-loading { text-align:center; padding:14px; color:var(--muted); font-size:12px; }
+    .bf-error { font-size:11px; color:var(--red); padding:6px 0; }
+    .bf-link { font-size:10px; color:#F97316; text-decoration:none; font-weight:700; letter-spacing:0.5px; }
+
+    /* PANEL NOTIFICACIONES */
+    .notif-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+      z-index: 999; opacity: 0; pointer-events: none; transition: opacity 0.25s;
+    }
+    .notif-overlay.open { opacity: 1; pointer-events: all; }
+    .notif-panel {
+      position: fixed; top: 0; right: 0; width: 92%; max-width: 380px; height: 100vh;
+      background: var(--white); z-index: 1000; transform: translateX(100%);
+      transition: transform 0.3s cubic-bezier(.4,0,.2,1); display: flex; flex-direction: column;
+      box-shadow: -4px 0 30px rgba(0,0,0,0.15);
+    }
+    .notif-panel.open { transform: translateX(0); }
+    .notif-panel-header {
+      background: var(--black); padding: 16px 18px; display: flex;
+      align-items: center; justify-content: space-between;
+      border-bottom: 3px solid var(--orange); flex-shrink: 0;
+    }
+    .notif-panel-title {
+      font-family: 'Cormorant Garamond', serif; font-size: 20px;
+      font-weight: 700; color: white; letter-spacing: 1px;
+    }
+    .notif-close {
+      background: none; border: none; color: #888; font-size: 22px;
+      cursor: pointer; padding: 2px 6px; border-radius: 6px; transition: color 0.2s;
+    }
+    .notif-close:hover { color: white; }
+    .notif-count {
+      font-size: 11px; color: var(--orange); font-weight: 700;
+      letter-spacing: 1px; text-transform: uppercase; padding: 8px 18px 4px;
+      flex-shrink: 0;
+    }
+    .notif-list { flex: 1; overflow-y: auto; padding: 8px 12px 20px; }
+    .notif-item {
+      display: flex; align-items: center; gap: 12px;
+      padding: 13px 12px; border-radius: 12px; margin-bottom: 6px;
+      background: var(--bg); cursor: pointer; transition: background 0.2s;
+      border: 1px solid transparent; animation: fadeIn 0.2s ease both;
+    }
+    .notif-item:hover { background: var(--gray); border-color: var(--gray2); }
+    .notif-item:active { transform: scale(0.98); }
+    .notif-avatar {
+      width: 44px; height: 44px; border-radius: 50%; background: var(--orange);
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'Cormorant Garamond', serif; font-size: 18px; font-weight: 700;
+      color: white; flex-shrink: 0;
+    }
+    .notif-info { flex: 1; min-width: 0; }
+    .notif-name { font-weight: 700; font-size: 14px; color: #e2e8f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .notif-desc { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .notif-dia {
+      background: var(--orange-light); color: var(--orange);
+      font-size: 10px; font-weight: 700; padding: 3px 8px;
+      border-radius: 20px; white-space: nowrap; flex-shrink: 0;
+    }
+    .notif-empty { text-align: center; padding: 50px 20px; color: var(--muted); }
+    .notif-empty-icon { font-size: 36px; margin-bottom: 10px; }
+    .notif-empty-text { font-size: 13px; font-weight: 500; }
+
+    /* ── DISEÑO DESKTOP (Windows/Mac) ─────────────────── */
+    @media (min-width: 768px) {
+      body { padding-bottom: 0; background: #080b12; }
+      header { padding: 16px 32px; }
+      nav {
+        top: 66px;
+        justify-content: center;
+        gap: 0;
+        border-bottom: 1px solid #1e2538;
+        background: #080b12;
+      }
+      .nav-btn { padding: 14px 32px; font-size: 10px; letter-spacing: 2px; }
+      .panel {
+        max-width: 780px;
+        padding: 28px 24px;
+        margin: 0 auto;
+      }
+      /* Sidebar layout en desktop */
+      #p-s .card, #p-h .card { max-width: 680px; margin: 0 auto 12px; }
+      /* Grid en despacho */
+      #p-c #list-c { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+      #p-c #list-c .card { margin-bottom: 0; }
+      /* Stats en grid de 4 */
+      .stat-grid { grid-template-columns: repeat(4, 1fr); }
+      .stat-grid:has(.stat-box.green) { grid-template-columns: 1fr; max-width: 300px; }
+      /* Cards más anchas */
+      .card { padding: 20px; }
+      /* Notif panel más grande */
+      .notif-panel { max-width: 460px; }
+      /* Ocultar swipe hint en desktop */
+      .swipe-hint { display: none !important; }
+      /* Scrollbar estilizado */
+      ::-webkit-scrollbar { width: 6px; }
+      ::-webkit-scrollbar-track { background: #080b12; }
+      ::-webkit-scrollbar-thumb { background: #2a3347; border-radius: 3px; }
+      ::-webkit-scrollbar-thumb:hover { background: #F97316; }
+    }
+    @media (min-width: 1100px) {
+      .panel { max-width: 960px; }
+      #p-c #list-c { grid-template-columns: repeat(3, 1fr); }
+    }
+  </style>
+
+  <script>
+    // ================= CONFIGURACIÓN =================
+    const CONFIG = {
+      apiKey: "AIzaSyCK6G6h0UzSLO2e57PZHbxUEOS2hAfnwbU",
+      authDomain: "eunoia-shop-hn.firebaseapp.com",
+      projectId: "eunoia-shop-hn",
+      storageBucket: "eunoia-shop-hn.firebasestorage.app",
+      messagingSenderId: "91297264195",
+      appId: "1:91297264195:web:4f1b742a2b8ccb0f82daf6"
+    };
+    if (!firebase.apps.length) firebase.initializeApp(CONFIG);
+    const db = firebase.firestore();
+    const auth = firebase.auth();
+    const ADMIN_EMAIL = 'erickehernandez49@gmail.com';
+    let usuarioActual = null;
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    let temp = [], ventasChart = null, historialFiltro = 'todos';
+    let swReg = null, timerManana = null, timerTarde = null;
+    const EXCLUIR = ["89268080","96610202","22029400","22640024","20222024"];
+    const TRACKING = "https://tracking.goboxful.com?shipment=";
+
+    // MAPA DEPARTAMENTOS
+    const DEPTO_CODIGOS = {
+      'COR':'Cortés','SAP':'Cortés','SPS':'Cortés','COM':'Comayagua','TGU':'Francisco Morazán',
+      'MDC':'Francisco Morazán','OLA':'Olancho','CHO':'Choluteca','COL':'Colón','ATL':'Atlántida',
+      'CEI':'Atlántida','YOR':'Yoro','LAP':'La Paz','INT':'Intibucá','LEM':'Lempira','COP':'Copán',
+      'OCO':'Ocotepeque','SBA':'Santa Bárbara','VAL':'Valle','PAR':'El Paraíso','GRA':'Gracias a Dios',
+      'ISL':'Islas de la Bahía'
+    };
+    const MUNICIPIOS_DEPTO = {
+      'SAN PEDRO SULA': 'Cortés', 'TEGUCIGALPA': 'Francisco Morazán', 'COMAYAGUA': 'Comayagua',
+      'LA CEIBA': 'Atlántida', 'CHOLUTECA': 'Choluteca', 'DANLÍ': 'El Paraíso', 'JUTICALPA': 'Olancho',
+      'YORO': 'Yoro', 'SANTA ROSA DE COPÁN': 'Copán', 'GRACIAS': 'Lempira', 'LA PAZ': 'La Paz',
+      'NACO': 'Cortés', 'VILLANUEVA': 'Cortés', 'PUERTO CORTÉS': 'Cortés', 'EL PROGRESO': 'Yoro',
+      'SIGUATEPEQUE': 'Comayagua', 'SANTA BÁRBARA': 'Santa Bárbara', 'OCOTEPEQUE': 'Ocotepeque',
+      'TRUJILLO': 'Colón', 'ROATÁN': 'Islas de la Bahía', 'COPÁN RUINAS': 'Copán', 'SANTA CRUZ DE YOJOA': 'Yoro',
+      'TELA': 'Atlántida', 'UTILA': 'Islas de la Bahía', 'GUANAJA': 'Islas de la Bahía'
+    };
+
+    // ================= FUNCIONES =================
+    function extractRecipientDepartment(fullText, items, guia) {
+      let departamento = '';
+      const texto = fullText.toUpperCase();
+
+      // ESTRATEGIA 0 (más confiable para Forza/FD): 
+      // Al pie del PDF los items son: "COR" "SAN" "PEDRO" "SULA" "0" "Departamento" "Municipio" "Zona"
+      // Buscar "Departamento" y mirar hacia atrás hasta encontrar el código conocido
+      if (guia && guia.toUpperCase().startsWith('FD')) {
+        const deptoIdx = items.findIndex(t => t === 'Departamento');
+        if (deptoIdx > 0) {
+          for (let back = 1; back <= 6; back++) {
+            const candidato = items[deptoIdx - back];
+            if (candidato && DEPTO_CODIGOS[candidato] && candidato !== 'API') {
+              departamento = DEPTO_CODIGOS[candidato];
+              break;
+            }
+          }
+        }
+        if (departamento) return departamento;
+      }
+
+      // 1. Patrón "CIUDAD, DEPARTAMENTO"
+      const ciudadDeptoMatch = texto.match(/([A-Z\s]+),\s*([A-ZÁÉÍÓÚÑ\s]+)(?=\s*(?:$|\n|CONTACTO|GUÍA|TEL|CONTENIDO))/);
+      if (ciudadDeptoMatch) {
+        const posibleDepto = ciudadDeptoMatch[2].trim();
+        for (const [cod, depto] of Object.entries(DEPTO_CODIGOS)) {
+          if (posibleDepto.includes(depto.toUpperCase()) || depto.toUpperCase().includes(posibleDepto)) {
+            departamento = depto;
+            break;
+          }
+        }
+        if (!departamento && DEPTO_CODIGOS[posibleDepto]) departamento = DEPTO_CODIGOS[posibleDepto];
+      }
+
+      // 2. Buscar "Departamento" en items
+      if (!departamento) {
+        const deptoIndex = items.findIndex(t => /^departamento$/i.test(t));
+        if (deptoIndex !== -1 && deptoIndex + 1 < items.length) {
+          const possible = items[deptoIndex + 1].toUpperCase();
+          for (const [cod, depto] of Object.entries(DEPTO_CODIGOS)) {
+            if (possible.includes(depto.toUpperCase()) || depto.toUpperCase().includes(possible)) {
+              departamento = depto;
+              break;
+            }
+          }
+        }
+      }
+
+      // 3. Códigos de ciudad
+      if (!departamento) {
+        const codigosCiudad = texto.match(/\b(SPS|SAP|TGU|MDC|CEI|CHO|OLA|YOR|LAP|INT|LEM|COP|OCO|SBA|VAL|PAR|GRA|ISL|COM|COR)\b/g);
+        if (codigosCiudad && codigosCiudad.length) {
+          const ultimoCod = codigosCiudad[codigosCiudad.length - 1];
+          if (DEPTO_CODIGOS[ultimoCod]) departamento = DEPTO_CODIGOS[ultimoCod];
+        }
+      }
+
+      // 4. Mapeo de municipios
+      if (!departamento) {
+        for (const [ciudad, depto] of Object.entries(MUNICIPIOS_DEPTO)) {
+          if (texto.includes(ciudad)) {
+            departamento = depto;
+            break;
+          }
+        }
+      }
+
+      // 5. Nombres completos
+      if (!departamento) {
+        const deptosNombres = Object.values(DEPTO_CODIGOS).filter((v,i,a)=>a.indexOf(v)===i);
+        for (const depto of deptosNombres) {
+          if (texto.includes(depto.toUpperCase())) {
+            departamento = depto;
+            break;
+          }
+        }
+      }
+
+      // 6. Bloque destinatario
+      if (!departamento) {
+        let destIndex = items.findIndex(t => /^destinatario\s*:?\s*$/i.test(t));
+        if (destIndex !== -1) {
+          const block = items.slice(destIndex, destIndex + 15).join(' ');
+          for (const [cod, depto] of Object.entries(DEPTO_CODIGOS)) {
+            if (block.includes(cod) || block.includes(depto)) {
+              departamento = depto;
+              break;
+            }
+          }
+        }
+      }
+
+      // 7. Fallback
+      if (!departamento) {
+        const fallbackMatch = texto.match(/\b(CORTÉS|FRANCISCO MORAZÁN|COMAYAGUA|ATLÁNTIDA|YORO|OLANCHO|CHOLUTECA|EL PARAÍSO|COPÁN|LEMPIRA|LA PAZ|INTIBUCÁ|SANTA BÁRBARA|VALLE|COLÓN|GRACIAS A DIOS|ISLAS DE LA BAHÍA|OCOTEPEQUE)\b/);
+        if (fallbackMatch) departamento = fallbackMatch[1];
+        else departamento = 'Francisco Morazán';
+      }
+      return departamento;
+    }
+
+    // ================= NOTIFICACIONES =================
+    let panelAbierto = false;
+    function toggleNotifPanel() {
+      if (!panelAbierto) abrirNotifPanel();
+      else cerrarNotifPanel();
+    }
+    async function abrirNotifPanel() {
+      panelAbierto = true;
+      document.getElementById('notif-overlay').classList.add('open');
+      document.getElementById('notif-panel').classList.add('open');
+      await cargarNotifPanel();
+    }
+    function cerrarNotifPanel() {
+      panelAbierto = false;
+      document.getElementById('notif-overlay').classList.remove('open');
+      document.getElementById('notif-panel').classList.remove('open');
+    }
+    async function cargarNotifPanel() {
+      const listEl = document.getElementById('notif-panel-list');
+      const countEl = document.getElementById('notif-panel-count');
+      listEl.innerHTML = `<div style="text-align:center;padding:30px;color:var(--muted);font-size:13px;">Cargando...</div>`;
+      const snap = await db.collection("pedidos").where("estado","==","En Camino").get();
+      if (snap.empty) {
+        countEl.textContent = 'Sin envíos pendientes';
+        listEl.innerHTML = `<div class="notif-empty"><div class="notif-empty-icon">📭</div><div class="notif-empty-text">No hay envíos en camino</div></div>`;
+        return;
+      }
+      const docs = snap.docs.sort((a,b) => (a.data().fecha||0) - (b.data().fecha||0));
+      countEl.textContent = `${docs.length} envío${docs.length!==1?'s':''} en camino`;
+      listEl.innerHTML = docs.map(doc => {
+        const p = doc.data();
+        const dia = p.diaSeguimiento || 1;
+        const inicial = p.nombre.charAt(0).toUpperCase();
+        const fechaStr = p.fecha ? new Date(p.fecha).toLocaleDateString('es-HN',{day:'2-digit',month:'short'}) : '';
+        const guiaT = p.guiaTracking || p.guia;
+        return `
+        <div class="notif-item" onclick="irDesdeNotif('${doc.id}')">
+          <div class="notif-avatar">${inicial}</div>
+          <div class="notif-info">
+            <div class="notif-name">${p.nombre}</div>
+            <div class="notif-desc">📦 ${p.guia}${p.departamento ? ` · 📍 ${p.departamento}` : ''} · ${fechaStr}</div>
+          </div>
+          <span class="notif-dia">Día ${dia}</span>
+        </div>`;
+      }).join('');
+    }
+    async function enviarDesdePanel(tel, nom, dia, id, guiaT, esAgencia) {
+      const msg = getMensaje(dia, nom, guiaT, esAgencia);
+      const nextDia = Math.min(dia + 1, 12);
+      await db.collection("pedidos").doc(id).update({ diaSeguimiento: nextDia });
+      cerrarNotifPanel();
+      setTimeout(() => { window.location.href = `https://wa.me/${tel}?text=${encodeURIComponent(msg)}`; }, 300);
+    }
+
+    function irDesdeNotif(docId) {
+      cerrarNotifPanel();
+      irA('p-s');
+      setTimeout(() => {
+        document.querySelectorAll('#list-s .card').forEach(card => {
+          if (card.innerHTML.includes(docId)) {
+            card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            card.style.outline = '2px solid #F97316';
+            setTimeout(() => { card.style.outline = ''; }, 2000);
+          }
+        });
+      }, 700);
+    }
+    async function registrarSW() {
+      if (!('serviceWorker' in navigator)) return;
+      try {
+        swReg = await navigator.serviceWorker.register('sw.js');
+        navigator.serviceWorker.addEventListener('message', e => {
+          if (e.data?.type === 'GO_SEGUIMIENTO' && e.data?.pedidoId) {
+            irA('p-s');
+            setTimeout(() => {
+              const card = document.getElementById(`card-${e.data.pedidoId}`);
+              if (card) {
+                card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                card.style.transition = 'background 0.3s';
+                card.style.background = 'rgba(249,115,22,0.2)';
+                setTimeout(() => { card.style.background = ''; }, 1500);
+              }
+            }, 300);
+          } else if (e.data?.type === 'GO_SEGUIMIENTO') {
+            irA('p-s');
+          }
+        });
+      } catch(e) { console.log('SW no disponible:', e); }
+    }
+    async function iniciarNotificaciones() {
+      const statusEl = document.getElementById('notif-status');
+      statusEl.style.display = 'block';
+      if (!('Notification' in window)) {
+        statusEl.textContent = '⚠ Tu navegador no soporta notificaciones. Usa Safari en iPhone.';
+        statusEl.className = 'notif-status error'; return;
+      }
+      const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      const isStandalone = window.navigator.standalone === true;
+      if (isIOS && !isStandalone) {
+        statusEl.textContent = '📱 En iPhone: agrega la app a tu pantalla de inicio primero, luego activa notificaciones.';
+        statusEl.className = 'notif-status error'; return;
+      }
+      let perm = Notification.permission;
+      if (perm === 'default') perm = await Notification.requestPermission();
+      if (perm !== 'granted') {
+        statusEl.textContent = '🔕 Permiso denegado. Actívalo en Ajustes → Safari → Notificaciones.';
+        statusEl.className = 'notif-status error';
+        document.getElementById('bell-dot').classList.remove('visible'); return;
+      }
+      statusEl.textContent = '🔔 Activo — recordatorios a las 9:00 AM, 10:00 AM y 2:30 PM';
+      statusEl.className = 'notif-status ok';
+      document.getElementById('bell-dot').classList.add('visible');
+      localStorage.setItem('notif_activas', '1');
+      setTimeout(() => { statusEl.style.display = 'none'; }, 4000);
+      programarAmbas();
+    }
+    function programarAmbas() {
+      programarTurno('manana', 9, 0);
+      programarTurno('tarde', 14, 30);
+      programarTurno('urgentes', 10, 0);
+    }
+    function programarTurno(turno, hora, min) {
+      const ahora = new Date();
+      const objetivo = new Date(ahora);
+      objetivo.setHours(hora, min, 0, 0);
+      if (ahora >= objetivo) objetivo.setDate(objetivo.getDate() + 1);
+      const ms = objetivo - ahora;
+      const timer = setTimeout(async () => {
+        await dispararNotif(turno);
+        setInterval(() => dispararNotif(turno), 24 * 60 * 60 * 1000);
+      }, ms);
+      if (turno === 'manana') timerManana = timer;
+      else timerTarde = timer;
+    }
+    async function dispararNotif(turno) {
+      if (Notification.permission !== 'granted') return;
+      const snap = await db.collection("pedidos").where("estado","==","En Camino").get();
+      if (snap.empty) return;
+      if (turno === 'urgentes') {
+        const docs = snap.docs.sort((a,b) => (a.data().fecha||0) - (b.data().fecha||0));
+        const count = docs.length;
+        const lines = docs.slice(0,3).map(d => {
+          const p = d.data();
+          const dias = Math.floor((Date.now() - (p.fecha||0)) / 86400000);
+          return `${p.nombre.split(' ')[0]} — ${dias} día${dias!==1?'s':''}`;
+        }).join('\n');
+        const n = new Notification(`🚨 ARK — ${count} en camino`, {
+          body: lines + (count > 3 ? `\n...y ${count-3} más` : ''),
+          tag: 'urgentes', renotify: true
+        });
+        sonarNotif();
+        n.onclick = () => { window.focus(); irA('p-s'); n.close(); };
+        return;
+      }
+      const nombres = snap.docs.map(d => d.data().nombre.split(' ')[0]);
+      const count = nombres.length;
+      if (swReg?.active) {
+        swReg.active.postMessage({ type: 'NOTIF', nombres, count, turno });
+      } else {
+        const hora = turno === 'manana' ? '9:00 AM' : '2:30 PM';
+        const body = count === 1 ? `Escríbele a ${nombres[0]}` : `${nombres.slice(0,2).join(', ')}${count>2?` y ${count-2} más`:''}`;
+        const n = new Notification(`ARK 📦 — ${count} pendiente${count!==1?'s':''}`, {
+          body: body + ` (${hora})`, tag: 'seg-'+turno, renotify: true
+        });
+        sonarNotif();
+        n.onclick = () => { window.focus(); irA('p-s'); n.close(); };
+        n.addEventListener('click', () => { window.focus(); irA('p-s'); });
+      }
+    }
+
+    // ================= MENSAJES =================
+    function getMensaje(dia, nombre, guia, esAgencia, tipoAgencia) {
+      const link = TRACKING + guia;
+      const n = nombre.split(' ')[0];
+      const nc = n.charAt(0).toUpperCase() + n.slice(1).toLowerCase();
+      if (esAgencia) {
+        const msgs = [
+          `¡Buen día ${nc}! 👋 Su pedido ya fue despachado con guía *${guia}*.\n\nPuede rastrear su paquete aquí:\n${link}\n\nEstaremos pendientes. 🛍️`,
+          `¡Buen día ${nc}! ¿Ya pudo reclamar su paquete en la agencia?`,
+          `¡Buen día ${nc}! ¿Ya está disponible su paquete en la agencia?`,
+          `¡Buen día ${nc}! ¿Tiene alguna novedad sobre su paquete en la agencia?`,
+          `¡Buen día ${nc}! ¿Ya pudo pasar a recoger su pedido?`,
+          `¡Buen día ${nc}! ¿Ya le avisaron que su paquete está listo en la agencia?`,
+          `¡Buen día ${nc}! ¿Hubo algún inconveniente para recoger su paquete en la agencia?`,
+          `¡Buen día ${nc}! ¿Pudo coordinar la recogida de su pedido en la agencia?`,
+          `¡Buen día ${nc}! ¿Su paquete sigue en la agencia o ya lo recogió?`,
+          `¡Buen día ${nc}! ¿Ya tiene su pedido en sus manos?`,
+          `¡Buen día ${nc}! ¿Necesita ayuda para coordinar la recogida de su paquete?`,
+          `¡Buen día ${nc}! ¿Ya recogió su paquete o aún está en la agencia?`,
+          `¡Buen día ${nc}! Este es nuestro último seguimiento. ¿Ya recogió su pedido en la agencia? Si no, por favor avísenos para ayudarle. 🧡`
+        ];
+        return msgs[Math.min(dia, 12)];
+      }
+      const msgs = [
+        `¡Buen día ${nc}! 👋 Su pedido ya fue despachado con guía *${guia}*.\n\nPuede rastrear su paquete aquí:\n${link}\n\nEstaremos pendientes. 🛍️`,
+        `¡Buen día ${nc}! ¿Ya le entregaron su paquete?`,
+        `¡Buen día ${nc}! ¿Ya le llamaron de la agencia de envíos para coordinar su entrega?`,
+        `¡Buen día ${nc}! ¿Tiene alguna novedad sobre su pedido?`,
+        `¡Buen día ${nc}! ¿Ya tiene su paquete en mano?`,
+        `¡Buen día ${nc}! ¿Ya pasaron a dejarle su pedido?`,
+        `¡Buen día ${nc}! ¿Hubo algún inconveniente con la entrega de su paquete?`,
+        `¡Buen día ${nc}! ¿Le han dado alguna fecha para la entrega de su pedido?`,
+        `¡Buen día ${nc}! ¿Pudieron comunicarse con usted de la agencia de envíos?`,
+        `¡Buen día ${nc}! ¿Su pedido ya llegó a sus manos?`,
+        `¡Buen día ${nc}! ¿Tiene alguna novedad o necesita ayuda con algo?`,
+        `¡Buen día ${nc}! ¿Ya recibió su paquete o aún está pendiente?`,
+        `¡Buen día ${nc}! Este es nuestro último seguimiento. ¿Ya recibió su pedido? Si no es así, por favor avísenos para ayudarle. 🧡`
+      ];
+      return msgs[Math.min(dia, 12)];
+    }
+
+    // ================= PDF =================
+
+    // ── CUADRITO 1: REGISTRO AUTOMÁTICO ─────────────────────────────
+    async function leerPDFAuto(f) {
+      if (!f) return;
+      document.getElementById('file-name-auto').textContent = '⏳ Procesando...';
+      const r = new FileReader();
+      r.onload = async function() {
+        try {
+          const pdf = await pdfjsLib.getDocument(new Uint8Array(this.result)).promise;
+          let guardadas = 0, errores = 0;
+          for (let pg = 1; pg <= pdf.numPages; pg++) {
+            const page = await pdf.getPage(pg);
+            const content = await page.getTextContent();
+            const items = content.items.map(s => s.str.trim()).filter(s => s !== "");
+            const fullText = items.join(' ');
+            let guia = fullText.match(/(BH\d{7,15}(?:-\d)?|FD\d{7,15}(?:-\d)?)/i)?.[0];
+            if (!guia) continue;
+            let guiaTracking = guia.replace(/-\d$/, '');
+            let nom = "CLIENTE", tel = "";
+            if (guia.toUpperCase().startsWith("BH")) {
+              let idxDest = items.findIndex(t => /^destinatario\s*:?\s*$/i.test(t));
+              if (idxDest !== -1 && idxDest >= 3) nom = items[idxDest - 3] || "CLIENTE";
+              const EXCLUIR_BH = ["89268080","96610202","22029400","22640024","20222024","26204706"];
+              const guiaDigits = guia.replace(/\D/g,'');
+              const todosNum = [...fullText.matchAll(/(\d{8,})/g)].map(m => m[1]);
+              tel = todosNum.find(n => {
+                if (EXCLUIR_BH.some(ex => ex === n.slice(-8))) return false;
+                if (guiaDigits.includes(n)) return false;
+                return true;
+              })?.slice(-8) || "";
+            } else {
+              // FD: segundo Tel. es el destinatario
+              const allTelIdx = items.reduce((acc, t, i) => {
+                if (t.includes("Tel.:") && !EXCLUIR.some(e => t.includes(e))) acc.push(i);
+                return acc;
+              }, []);
+              const idxTel = allTelIdx.length >= 2 ? allTelIdx[1] : (allTelIdx[0] ?? -1);
+              if (idxTel !== -1) {
+                nom = items[idxTel - 1] || "CLIENTE";
+                let matchTel = items[idxTel].match(/\d{8,}/);
+                if (matchTel) tel = matchTel[0].slice(-8);
+              }
+            }
+            const svcMatch = fullText.match(/Servicio\s+(COD|STD|EXP|DOM)/i);
+            const servicio = svcMatch ? svcMatch[1].toUpperCase() : (/\bCOD\b/.test(fullText) ? 'COD' : 'STD');
+            const esAgenciaForza = /agencia\s+forza/i.test(fullText);
+            const esAgenciaCaex = /agencia\s+cargo\s*expreso|agencia\s+caex/i.test(fullText);
+            const esAgencia = esAgenciaForza || esAgenciaCaex;
+            const tipoAgencia = esAgenciaForza ? 'Forza' : esAgenciaCaex ? 'CAEX' : '';
+            const departamento = extractRecipientDepartment(fullText, items, guia);
+            try {
+              await db.collection("pedidos").add({
+                nombre: nom.toUpperCase(), telefono: tel ? "504"+tel : "",
+                guia, guiaTracking, servicio,
+                esAgencia, tipoAgencia,
+                departamento: departamento || 'Francisco Morazán',
+                diaSeguimiento: 1, fecha: Date.now(),
+                estado: 'En Camino', enviadoHoy: false,
+                registroAuto: true,
+                userId: usuarioActual?.uid || 'sin-usuario'
+              });
+              guardadas++;
+              registrarLog('auto', g.guia||'', g.nombre||'');
+            } catch(e) { errores++; }
+          }
+          document.getElementById('file-name-auto').textContent = '';
+          document.getElementById('pdf-auto').value = '';
+          if (guardadas > 0) {
+            alert("✅ " + guardadas + " guía" + (guardadas!==1?"s":"") + " registrada" + (guardadas!==1?"s":"") + " en Seguimiento");
+            irA('p-s');
+          } else {
+            alert("⚠️ No se encontraron guías en el PDF");
+          }
+        } catch(e) {
+          document.getElementById('file-name-auto').textContent = '';
+          alert("Error procesando PDF: " + e.message);
+        }
+      };
+      r.readAsArrayBuffer(f);
+    }
+
+    async function leerPDF(f) {
+      if (!f) return;
+      document.getElementById('file-name').textContent = f.name;
+      const r = new FileReader();
+      r.onload = async function() {
+        const pdf = await pdfjsLib.getDocument(new Uint8Array(this.result)).promise;
+        temp = [];
+        for (let i = 1; i <= pdf.numPages; i++) {
+          const page = await pdf.getPage(i);
+          const content = await page.getTextContent();
+          const items = content.items.map(s => s.str.trim()).filter(s => s !== "");
+          const fullText = items.join(' ');
+          let guia = fullText.match(/(BH\d{7,15}(?:-\d)?|FD\d{7,15}(?:-\d)?)/i)?.[0];
+          if (!guia) {
+            const numMatch = fullText.match(/\b(\d{7,15})\b/);
+            if (numMatch) guia = numMatch[1];
+            else guia = "S/G";
+          }
+          let guiaTracking = guia;
+          let nom = "CLIENTE", tel = "";
+          if (guia.toUpperCase().startsWith("BH")) {
+            guiaTracking = guia;
+            let idxDest = items.findIndex(t => /^destinatario\s*:?\s*$/i.test(t));
+            if (idxDest !== -1 && idxDest >= 3) nom = items[idxDest - 3] || "CLIENTE";
+            const EXCLUIR_BH = ["89268080","96610202","22029400","22640024","20222024","26204706"];
+            const guiaDigits = guia.replace(/\D/g,'');
+            const todosNum = [...fullText.matchAll(/(\d{8,})/g)].map(m => m[1]);
+            tel = todosNum.find(n => {
+              if (EXCLUIR_BH.some(ex => ex === n.slice(-8))) return false;
+              if (guiaDigits.includes(n)) return false;
+              return true;
+            })?.slice(-8) || "";
+          } else if (guia.match(/^\d{7,15}$/)) {
+            const telMatch = fullText.match(/(?:Tel\.?:?|Cel\.?:?)\s*(\d{8,})/i);
+            if (telMatch) tel = telMatch[1].slice(-8);
+            let idxDest = items.findIndex(t => /^destinatario\s*:?\s*$/i.test(t));
+            if (idxDest !== -1 && idxDest+1 < items.length) nom = items[idxDest+1];
+            if (!nom || nom === "CLIENTE") {
+              const nameMatch = fullText.match(/Destinatario\s*:\s*([A-ZÁÉÍÓÚÑ\s]+)/i);
+              if (nameMatch) nom = nameMatch[1].trim();
+            }
+          } else {
+            guiaTracking = guia.replace(/-\d$/, '');
+            // FD tiene DOS bloques Tel.: — primero es remitente, segundo es destinatario
+            const allTelIdx = items.reduce((acc, t, i) => {
+              if (t.includes("Tel.:") && !EXCLUIR.some(e => t.includes(e))) acc.push(i);
+              return acc;
+            }, []);
+            const idxTel = allTelIdx.length >= 2 ? allTelIdx[1] : (allTelIdx[0] ?? -1);
+            if (idxTel !== -1) {
+              nom = items[idxTel - 1];
+              let matchTel = items[idxTel].match(/\d{8,}/);
+              if (matchTel) tel = matchTel[0].slice(-8);
+            }
+          }
+          let servicio = '';
+          let contenido = '';
+          if (guia.toUpperCase().startsWith("FD")) {
+            const svcMatch = fullText.match(/Servicio\s+(COD|STD|EXP|DOM|[A-Z]{2,6})/i);
+            if (svcMatch) servicio = svcMatch[1].toUpperCase();
+            const contMatch = fullText.match(/Contenido:\s*([^\n\r]{3,60}?)(?=\s*Ref:|\s*Forma Pago|\s*$)/i);
+            if (contMatch) contenido = contMatch[1].trim();
+          } else if (guia.toUpperCase().startsWith("BH")) {
+            if (/\bCOD\b/.test(fullText)) servicio = 'COD';
+            else if (/\bSTD\b/.test(fullText)) servicio = 'STD';
+          } else {
+            if (/\bCOD\b/.test(fullText)) servicio = 'COD';
+            else if (/\bSTD\b/.test(fullText)) servicio = 'STD';
+          }
+          const esAgenciaForza = /agencia\s+forza/i.test(fullText);
+          const esAgenciaCaex = /agencia\s+cargo\s*expreso|agencia\s+caex/i.test(fullText);
+          const esAgencia = esAgenciaForza || esAgenciaCaex;
+          const tipoAgencia = esAgenciaForza ? 'Forza' : esAgenciaCaex ? 'CAEX' : '';
+          const departamento = extractRecipientDepartment(fullText, items, guia);
+          if (guia !== "S/G") temp.push({ nom: nom.toUpperCase(), tel, guia, guiaTracking, servicio, contenido, esAgencia, tipoAgencia, departamento });
+        }
+        renderDespacho();
+      };
+      r.readAsArrayBuffer(f);
+    }
+    function renderDespacho() {
+      const list = document.getElementById('list-c');
+      if (temp.length === 0) {
+        list.innerHTML = `<div class="empty-state"><div class="empty-icon">📄</div><div class="empty-text">No se encontraron guías</div></div>`;
+        return;
+      }
+      const ordenados = [...temp.map((p,i) => ({...p, _i:i}))].sort((a,b) => {
+        if (a.enviada && !b.enviada) return 1;
+        if (!a.enviada && b.enviada) return -1;
+        return 0;
+      });
+      const pendientes = ordenados.filter(p => !p.enviada).length;
+      list.innerHTML = `<button class="btn-limpiar" onclick="temp=[];document.getElementById('file-name').textContent='';renderDespacho()">✕ Limpiar vista previa</button>` +
+        (pendientes < ordenados.length ? `<div style="font-size:11px;color:var(--muted);text-align:center;margin-bottom:10px;font-weight:600;">${pendientes} pendiente${pendientes!==1?'s':''} · ${ordenados.length - pendientes} enviada${(ordenados.length-pendientes)!==1?'s':''}</div>` : '') +
+        ordenados.map((p) => `
+          <div class="card" style="${p.enviada ? 'opacity:0.6;border-left-color:var(--green);' : ''}">
+            ${p.enviada ? '<div style="font-size:10px;color:var(--green);font-weight:700;margin-bottom:8px;">✓ Enviada</div>' : ''}
+            <div class="card-label">Cliente</div>
+            <input type="text" id="n-${p._i}" value="${p.nom}" class="edit-input" style="font-weight:700;font-size:18px;" ${p.enviada ? 'disabled' : ''}>
+            <div class="card-label">WhatsApp</div>
+            <input type="text" id="t-${p._i}" value="${p.tel}" class="edit-input" style="color:#25D366;font-size:15px;" ${p.enviada ? 'disabled' : ''}>
+            <div class="card-info">
+              <span class="guia-badge">${p.guia}</span>
+              ${p.servicio ? `<span class="badge ${p.servicio==='COD'?'badge-no':'badge-camino'}" style="font-size:10px;">${p.servicio}</span>` : ''}
+              ${p.departamento ? `<span style="font-size:10px;color:var(--muted);">📍 ${p.departamento}</span>` : ''}
+            </div>
+            ${p.contenido ? `<div style="font-size:11px;color:var(--muted);margin-bottom:10px;">📦 ${p.contenido}</div>` : ''}
+            ${!p.enviada ? `<button class="btn btn-black" onclick="guardarEnvio(${p._i})">📦 Registrar y enviar guía</button>` : ''}
+          </div>`).join('');
+    }
+    async function guardarEnvio(i) {
+      const n = document.getElementById(`n-${i}`).value.trim();
+      const t = document.getElementById(`t-${i}`).value.trim();
+      if (!t) { alert("Ingresa el número de WhatsApp antes de registrar."); return; }
+      const telFull = t.startsWith("504") ? t : "504" + t;
+      const guia = temp[i].guia, guiaTracking = temp[i].guiaTracking;
+      const msg = getMensaje(0, n, guiaTracking, temp[i].esAgencia, temp[i].tipoAgencia);
+      try {
+        await db.collection("pedidos").add({
+          nombre: n.toUpperCase(), telefono: telFull, guia, guiaTracking,
+          servicio: temp[i].servicio || '', contenido: temp[i].contenido || '',
+          esAgencia: temp[i].esAgencia || false,
+          tipoAgencia: temp[i].tipoAgencia || '',
+          departamento: temp[i].departamento || 'Francisco Morazán',
+          diaSeguimiento: 1, fecha: Date.now(), estado: 'En Camino',
+          enviadoHoy: false,
+          userId: usuarioActual?.uid || 'sin-usuario'
+        });
+        temp[i].enviada = true;
+        renderDespacho();
+        registrarLog('registro', guia, n.toUpperCase());
+        const waUrl3 = `https://wa.me/${telFull}?text=${encodeURIComponent(msg)}`;
+        setTimeout(() => { window.location.href = waUrl3; }, 300);
+      } catch(err) {
+        alert("Error al guardar: " + err.message + "\n\nRevisa las reglas de Firestore en Firebase.");
+        console.error("Firebase error:", err);
+      }
+    }
+
+    // ================= BOX FULL (CON NOMBRE SIMPLE "bf") =================
+    async function cargarBoxFull(guiaTracking, containerId, docId) {
+      const el = document.getElementById(containerId);
+      if (!el) return;
+      el.innerHTML = `<div id="bf-estado-${docId}" style="font-size:11px;color:var(--muted);">🔍 Consultando...</div>`;
+      verificarBoxFull(guiaTracking, docId, containerId);
+    }
+
+    async function verificarBoxFull(guiaTracking, docId, containerId) {
+      const estadoDiv = document.getElementById(`bf-estado-${docId}`);
+      if (!estadoDiv) return;
+
+      const trackUrl = `https://tracking.goboxful.com/?shipment=${guiaTracking}`;
+
+      // ESTRATEGIA 1: Netlify function (extrae shipmentInfo JSON del HTML — más confiable)
+      try {
+        const res = await fetch(`/.netlify/functions/bf?shipment=${encodeURIComponent(guiaTracking)}`,
+          { signal: AbortSignal.timeout(12000) });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.steps && data.steps.some(s => s.done) && !data.sinConexion) {
+            mostrarStepsBoxFull(data.steps, guiaTracking, docId, estadoDiv);
+            return;
+          }
+        }
+      } catch(e) {}
+
+      // ESTRATEGIA 2: Proxies en paralelo desde el navegador
+      const proxyRequests = [
+        fetch(`https://api.allorigins.win/get?url=${encodeURIComponent(trackUrl)}`, { signal: AbortSignal.timeout(7000) })
+          .then(r => r.json()).then(d => d?.contents || null),
+        fetch(`https://corsproxy.io/?${encodeURIComponent(trackUrl)}`, { signal: AbortSignal.timeout(7000) })
+          .then(r => r.text()),
+        fetch(trackUrl, { signal: AbortSignal.timeout(5000) })
+          .then(r => r.text())
+      ].map(p => p.catch(() => null));
+
+      const results = await Promise.all(proxyRequests);
+      let html = null;
+      for (const r of results) {
+        if (r && r.length > 300 && (r.includes('shipmentInfo') || r.includes('Creado') || r.includes('tracking'))) {
+          html = r; break;
+        }
+      }
+
+      if (html) {
+        const steps = parseBoxFullSteps(html);
+        if (steps.length > 0 && steps.some(s => s.completed)) {
+          mostrarStepsBoxFull(steps.map(s => ({title: s.name, date: s.time||'Completado', done: s.completed})), guiaTracking, docId, estadoDiv);
+          return;
+        }
+      }
+
+      // Fallback silencioso
+      estadoDiv.innerHTML = `<a href="${trackUrl}" target="_blank" class="bf-link">📦 Ver estado en Box Full →</a>`;
+    }
+
+    function parseBoxFullSteps(html) {
+      const stepNames = ['Creado', 'Registrado', 'Recolectado', 'Ruta a destino', 'Entregado'];
+      const steps = [];
+
+      // Clave: usar el DOM del navegador para extraer texto renderizado
+      const tmp = document.createElement('div');
+      tmp.innerHTML = html;
+      const bodyText = tmp.innerText || tmp.textContent || '';
+
+      for (const name of stepNames) {
+        const regex = new RegExp(name + '[\\s\\S]{0,120}', 'i');
+        const match = bodyText.match(regex);
+        if (!match) continue;
+        const block = match[0];
+        const timeMatch = block.match(/(\d{1,2}\s+\w+\s+\d{4}[\s·•\-]+[\d:apm\s]+)/i)
+                       || block.match(/(Completado)/i);
+        const time = timeMatch ? timeMatch[1].trim() : '';
+        const completed = !!time;
+        steps.push({ name, time, completed });
+      }
+
+      // Propagar: si un paso posterior está done, los anteriores también
+      let lastDone = -1;
+      steps.forEach((s, i) => { if (s.completed) lastDone = i; });
+      steps.forEach((s, i) => { if (i <= lastDone && !s.completed) { s.completed = true; s.time = 'Completado'; } });
+
+      return steps;
+    }
+
+    function mostrarStepsBoxFull(steps, guiaTracking, docId, estadoDiv) {
+      // Normalizar campos — acepta {title,done,date} o {name,completed,time}
+      const normalized = steps.map(s => ({
+        name:      s.title     || s.name      || '?',
+        completed: s.done      ?? s.completed ?? false,
+        time:      s.date      || s.time      || ''
+      }));
+      const BF_BLUE = '#F97316', BF_GRAY = '#d1d5db';
+      const svgCheck = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg>`;
+      const svgDot = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><path d="M12 4v12M6 11l6 6 6-6"/></svg>`;
+      const estaEntregado = normalized.some(s => s.name === 'Entregado' && s.completed);
+      const ultimoCompletado = [...normalized].filter(s => s.completed).pop();
+
+      if (docId && ultimoCompletado) {
+        const badge = document.getElementById(`badge-${docId}`);
+        if (badge) {
+          badge.textContent = ultimoCompletado.name;
+          if (estaEntregado) badge.className = 'badge badge-entregado';
+          else if (/ruta/i.test(ultimoCompletado.name)) { badge.className='badge'; badge.style.background='rgba(249,115,22,0.12)'; badge.style.color='#F97316'; }
+          else badge.className = 'badge badge-camino';
+        }
+      }
+
+      const timelineHtml = normalized.map(s => `
+        <div style="display:flex;align-items:flex-start;gap:10px;padding:5px 0;">
+          <div style="width:24px;height:24px;border-radius:50%;background:${s.completed?BF_BLUE:BF_GRAY};display:flex;align-items:center;justify-content:center;flex-shrink:0;">${s.completed?svgCheck:svgDot}</div>
+          <div>
+            <div style="font-weight:700;font-size:13px;color:${s.completed?BF_BLUE:'#9ca3af'};">${s.name}</div>
+            ${s.time ? `<div style="font-size:11px;color:#6b7280;">${s.time}</div>` : ''}
+          </div>
+        </div>`).join('');
+
+      const ahora = new Date();
+      const horaUpdate = ahora.toLocaleTimeString('es-HN',{hour:'2-digit',minute:'2-digit',hour12:true});
+      estadoDiv.innerHTML = `
+        <div style="margin-top:4px;">${timelineHtml}</div>
+        <div style="margin-top:6px;display:flex;justify-content:space-between;align-items:center;">
+          <a href="https://tracking.goboxful.com/?shipment=${guiaTracking}" target="_blank" class="bf-link">↗ Ver en Box Full</a>
+          <span id="bf-time-${docId}" style="font-size:10px;color:#475569;">🕐 ${horaUpdate}</span>
+        </div>`;
+      // Actualizar "hace X min" cada minuto
+      if (window._bfTimers) window._bfTimers[docId] && clearInterval(window._bfTimers[docId]);
+      else window._bfTimers = {};
+      window._bfTimers[docId] = setInterval(() => {
+        const el = document.getElementById('bf-time-'+docId);
+        if (!el) { clearInterval(window._bfTimers[docId]); return; }
+        const mins = Math.floor((Date.now() - ahora.getTime()) / 60000);
+        el.textContent = mins < 1 ? '🕐 Ahora' : mins === 1 ? '🕐 Hace 1 min' : '🕐 Hace '+mins+' min';
+      }, 30000);
+
+      if (estaEntregado && docId) {
+        estadoDiv.innerHTML += `<div style="margin-top:6px;color:var(--green);">✓ Marcando como entregado...</div>`;
+        db.collection("pedidos").doc(docId).update({ estado:'Entregado', fechaCierre:Date.now(), entregadoAutoBoxFull:true });
+      }
+    }
+
+
+    function copiarInfoPaquete(docId) {
+      const card = document.getElementById('card-' + docId);
+      if (!card) return;
+      const nombre = card.querySelector('[style*="font-size:17px"]')?.textContent?.replace('⭐','').trim() || '—';
+      const guia = card.querySelector('.guia-badge')?.textContent?.trim() || '—';
+      const deptoEl = card.querySelector('[data-depto]'); const depto = deptoEl ? deptoEl.dataset.depto : (() => { const t = card.innerHTML; const m = t.match(/📍\s*([^<·\n]{2,40})/); return m ? m[1].trim() : '—'; })();
+      const fechaEl = card.querySelector('.fecha-text');
+      const fecha = fechaEl ? fechaEl.textContent.trim() : '—';
+      const estadoBF = document.getElementById('badge-' + docId)?.textContent?.trim() || 'En camino';
+      const texto = [
+        '📦 *Flash Tracking — Datos de envío*',
+        '━━━━━━━━━━━━━━━━',
+        `👤 Cliente: ${nombre}`,
+        `📋 Guía: ${guia}`,
+        `📍 Destino: ${depto}`,
+        `📅 Despachado: ${fecha}`,
+        `🚚 Estado: ${estadoBF}`,
+        '━━━━━━━━━━━━━━━━'
+      ].join('\n');
+      navigator.clipboard.writeText(texto).then(() => {
+        // Toast de confirmación
+        let t = document.getElementById('copy-toast');
+        if (!t) { t = document.createElement('div'); t.id='copy-toast'; t.style.cssText='position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:#F97316;color:white;padding:10px 20px;border-radius:20px;font-size:13px;font-weight:700;z-index:9999;transition:opacity 0.4s;'; document.body.appendChild(t); }
+        t.textContent = '✅ Datos copiados';
+        t.style.opacity = '1';
+        setTimeout(() => { t.style.opacity = '0'; }, 2000);
+      }).catch(() => alert('No se pudo copiar'));
+    }
+    async function marcarEntregadoManual(docId) {
+      if (confirm("¿Marcar este pedido como entregado manualmente?")) {
+        await db.collection("pedidos").doc(docId).update({ estado:"Entregado", fechaCierre:Date.now() });
+      }
+    }
+
+    // Auto-actualizar cada 10 min
+    setInterval(() => {
+      if (document.getElementById('p-s')?.classList.contains('active')) {
+        document.querySelectorAll('[id^="bf-estado-"]').forEach(el => {
+          const docId = el.id.replace('bf-estado-','');
+          const card = document.getElementById(`card-${docId}`);
+          if (card) { const g = card.querySelector('.guia-badge'); if (g) verificarBoxFull(g.textContent.trim(), docId, `bf-${docId}`); }
+        });
+      }
+    }, 5 * 60 * 1000);
+
+    // ================= SEGUIMIENTO =================
+    function cargarSeguimiento() {
+      db.collection("pedidos").where("estado","==","En Camino").onSnapshot(async snap => {
+        const el = document.getElementById('list-s');
+        if (snap.empty) {
+          el.innerHTML = `<div class="empty-state"><div class="empty-icon">🚚</div><div class="empty-text">No hay envíos en camino</div></div>`;
+          return;
+        }
+        const histSnap = await db.collection("pedidos").where("estado","in",["Entregado","No Entregado"]).get();
+        const nombresHistorial = histSnap.docs.map(d => d.data().nombre.trim().toUpperCase());
+        const hoy = new Date().toDateString();
+
+        // Resetear enviadoHoy si es de otro día
+        snap.docs.forEach(doc => {
+          const d = doc.data();
+          if (d.enviadoHoy && d.fechaEnvioHoy !== hoy)
+            db.collection("pedidos").doc(doc.id).update({ enviadoHoy: false, fechaEnvioHoy: '' });
+        });
+
+        // Ordenar: pendientes de enviar primero (más antiguos arriba), enviados hoy al fondo
+        const docs = [...snap.docs].sort((a, b) => {
+          const aEnv = a.data().enviadoHoy && a.data().fechaEnvioHoy === hoy;
+          const bEnv = b.data().enviadoHoy && b.data().fechaEnvioHoy === hoy;
+          if (aEnv && !bEnv) return 1;
+          if (!aEnv && bEnv) return -1;
+          // Dentro del mismo grupo: más reciente primero
+          return (b.data().fecha || 0) - (a.data().fecha || 0);
+        });
+
+        // Agrupar por fecha de despacho
+        const grupos = {};
+        docs.forEach(doc => {
+          const p = doc.data();
+          const ts = p.fecha;
+          const d = ts ? new Date(ts) : null;
+          // Etiqueta del grupo
+          let label;
+          if (d) {
+            const ahora = new Date();
+            const hoyD = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate());
+            const ayerD = new Date(hoyD - 86400000);
+            const docD = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+            if (docD.getTime() === hoyD.getTime()) label = '📅 Hoy';
+            else if (docD.getTime() === ayerD.getTime()) label = '📅 Ayer';
+            else label = '📅 ' + d.toLocaleDateString('es-HN', { weekday:'long', day:'2-digit', month:'long' });
+          } else { label = '📅 Sin fecha'; }
+          if (!grupos[label]) grupos[label] = [];
+          grupos[label].push(doc);
+        });
+
+        // Renderizar grupos
+        const cardHTML = (doc) => {
+          const p = doc.data();
+          const dia = p.diaSeguimiento || 1;
+          const guiaT = p.guiaTracking || p.guia;
+          const msgPrev = getMensaje(dia, p.nombre, guiaT, p.esAgencia, p.tipoAgencia);
+          const fechaStr = p.fecha ? new Date(p.fecha).toLocaleDateString('es-HN',{day:'2-digit',month:'short'}) : '';
+          const pct = Math.round((dia/12)*100);
+          const bfId = `bf-${doc.id}`;
+          const esFrecuente = nombresHistorial.includes(p.nombre.trim().toUpperCase());
+          const enviado = p.enviadoHoy && p.fechaEnvioHoy === hoy;
+          const isoFecha = p.fecha ? new Date(p.fecha).toISOString().split('T')[0] : '';
+          return `
+          <div class="card" id="card-${doc.id}" data-fecha="${isoFecha}" style="${enviado?'opacity:0.7;':''}">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;">
+              <div>
+                <div style="font-weight:700;font-size:17px;">${p.nombre} ${esFrecuente ? '<span title="Cliente frecuente" style="font-size:15px;">⭐</span>' : ''}</div>
+                <div class="card-info" style="margin-top:4px;margin-bottom:0;">
+                  <span class="guia-badge">${p.guia}</span>
+                  ${p.servicio ? `<span class="badge ${p.servicio==='COD'?'badge-no':'badge-camino'}" style="font-size:9px;padding:2px 7px;">${p.servicio}</span>` : ''}
+                  ${p.esAgencia ? `<span class="badge" style="font-size:9px;padding:2px 7px;background:rgba(249,115,22,0.12);color:#F97316;">🏪 Agencia</span>` : ''}
+                  ${p.departamento ? `<span data-depto="${p.departamento}" style="font-size:10px;color:var(--muted);">📍 ${p.departamento}</span>` : ''}
+                  <a href="tel:+${p.telefono}" style="display:inline-flex;align-items:center;gap:4px;font-size:10px;color:var(--muted);text-decoration:none;">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07A19.5 19.5 0 013.07 9.81 19.79 19.79 0 01.22 1.18 2 2 0 012.18 0h3a2 2 0 012 1.72c.127.96.361 1.903.7 2.81a2 2 0 01-.45 2.11L6.91 7.09a16 16 0 006 6l.56-.56a2 2 0 012.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0122 14.92z"/></svg>
+                    ${p.telefono}
+                  </a>
+                </div>
+                ${enviado ? '<div style="font-size:10px;color:var(--green);font-weight:700;margin-top:3px;">✓ Enviado hoy</div>' : ''}
+              </div>
+              <div style="text-align:right;">
+                <span class="badge badge-camino" id="badge-${doc.id}">En camino</span>
+                <div class="fecha-text" style="margin-top:4px;">${fechaStr}</div>
+              </div>
+            </div>
+            ${(() => {
+              const diasSinUpdate = p.ultimaActualizacionBF ? Math.floor((Date.now() - p.ultimaActualizacionBF) / 86400000) : Math.floor((Date.now() - (p.fecha||Date.now())) / 86400000);
+              return diasSinUpdate >= 3 ? `<div style="background:rgba(244,63,94,0.1);border:1px solid rgba(244,63,94,0.3);border-radius:8px;padding:7px 10px;margin-bottom:8px;font-size:11px;color:#f43f5e;font-weight:700;">🔴 Sin actualización en Box Full hace ${diasSinUpdate} día${diasSinUpdate!==1?'s':''} — verificar estado</div>` : '';
+            })()}
+            <div class="bf-wrap">
+              <div class="bf-header"><span class="bf-title">📦 Estado Box Full</span></div>
+              <div id="${bfId}"><div class="bf-loading">Cargando...</div></div>
+            </div>
+            <div class="divider"></div>
+            <div class="progress-wrap">
+              <div class="progress-label"><span>Seguimiento día ${dia} / 12</span><span>${pct}%</span></div>
+              <div class="progress-bg"><div class="progress-fill" style="width:${pct}%"></div></div>
+              ${(() => {
+                let hist = '';
+                for (let d = 1; d < dia; d++) {
+                  const fecha = p[`historial_dia_${d}`];
+                  if (fecha) hist += `<div style="display:flex;justify-content:space-between;font-size:10px;color:var(--muted);padding:2px 0;"><span>Día ${d}</span><span style="color:var(--green);font-weight:600;">${fecha}</span></div>`;
+                }
+                return hist ? `<div style="margin-top:8px;border-top:1px solid var(--gray2);padding-top:6px;">${hist}</div>` : '';
+              })()}
+            </div>
+            ${p.registroAuto ? `
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+              <button class="btn" style="flex:1;background:#F97316;color:#fff;margin-bottom:0;font-weight:700;" onclick="enviarGuiaAuto('${p.telefono}','${p.nombre}','${guiaT}','${doc.id}')">
+                📤 Enviar guía al cliente
+              </button>
+              <span style="font-size:10px;color:${(p.vecesEnviadoGuia||0)>0?'#10b981':'#64748b'};white-space:nowrap;font-weight:700;">
+                ${(p.vecesEnviadoGuia||0)===0?'No enviada':(p.vecesEnviadoGuia||0)===1?'✓ Enviada 1 vez':'✓ Enviada '+(p.vecesEnviadoGuia||0)+' veces'}
+              </span>
+            </div>` : ''}
+
+            <span class="dia-chip">Mensaje Día ${dia}</span>
+            <div class="msg-preview">"${msgPrev.substring(0,130)}${msgPrev.length>130?'…':'⁣'}"</div>
+            <div style="display:flex;gap:8px;margin-bottom:8px;">
+              <button class="btn btn-wa" style="flex:1;margin-bottom:0;" onclick="abrirWA('${p.telefono}','${p.nombre}',${dia},'${doc.id}','${guiaT}',${p.esAgencia||false})">
+                📲 Enviar día ${dia}
+              </button>
+              <button onclick="copiarInfoPaquete('${doc.id}')" style="background:rgba(255,255,255,0.04);border:1px solid #2a3347;color:#64748b;border-radius:10px;padding:0 12px;cursor:pointer;font-size:14px;flex-shrink:0;transition:color 0.2s;" onmouseover="this.style.color='#e2e8f0'" onmouseout="this.style.color='#64748b'" title="Copiar datos del envío">📋</button>
+            </div>
+            <button class="btn btn-green" style="margin-bottom:6px;" onclick="cambiarEstado('${doc.id}','Entregado')">✓ Marcar entregado</button>
+            <button class="btn btn-gray" onclick="toggleMotivo('${doc.id}')">✗ No entregado</button>
+            <button onclick="eliminarDeSeguimiento('${doc.id}')" style="background:none;border:none;color:#f43f5e;font-size:12px;cursor:pointer;padding:6px;text-align:right;width:100%;opacity:0.7;" title="Eliminar esta guía">🗑 Eliminar guía</button>
+            <div class="motivo-box" id="mbox-${doc.id}">
+              <input class="motivo-input" id="mot-${doc.id}" placeholder="Escribe el motivo de no entrega...">
+              <button class="btn btn-red" style="margin-bottom:0;" onclick="marcarNoEntregado('${doc.id}')">Confirmar no entregado</button>
+            </div>
+          </div>`;
+        };
+
+        // Construir HTML con separadores por fecha
+        let html = '';
+        for (const [label, gdocs] of Object.entries(grupos)) {
+          const pendientes = gdocs.filter(d => !(d.data().enviadoHoy && d.data().fechaEnvioHoy === hoy)).length;
+          html += `<div data-grupo="${label}" style="margin-bottom:4px;">
+            <div style="font-family:'Cormorant Garamond',serif;font-size:15px;font-weight:700;color:var(--orange);padding:8px 4px;border-bottom:2px solid var(--orange-light);margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">
+              <span>${label}</span>
+              <span style="font-size:11px;font-family:'DM Sans',sans-serif;font-weight:600;color:var(--muted);">${gdocs.length} envío${gdocs.length!==1?'s':''} · ${pendientes} pendiente${pendientes!==1?'s':''}</span>
+            </div>
+            ${gdocs.map(cardHTML).join('')}
+          </div>`;
+        }
+        el.innerHTML = html;
+
+        // Cargar Box Full para cada envío
+        docs.forEach(doc => {
+          const guiaT = doc.data().guiaTracking || doc.data().guia;
+          if (guiaT) cargarBoxFull(guiaT, `bf-${doc.id}`, doc.id);
+        });
+      });
+    }
+    setInterval(() => {
+      if (document.getElementById('p-s')?.classList.contains('active')) {
+        document.querySelectorAll('[id^="bf-"]').forEach(el => {
+          const docId = el.id.replace('bf-','');
+          const guiaEl = el.closest('.card')?.querySelector('.guia-badge');
+          if (guiaEl) {
+            const guia = guiaEl.textContent.trim();
+            cargarBoxFull(guia, el.id, docId);
+          }
+        });
+      }
+    }, 5 * 60 * 1000);
+    // ================= FILTROS SEGUIMIENTO =================
+    function setFiltroSeguimiento(tipo) {
+      const hoy = new Date();
+      const fmt = d => d.toISOString().split('T')[0];
+      document.querySelectorAll('[id^="sf-"]').forEach(b => b.classList.remove('active'));
+      document.getElementById('sf-'+tipo)?.classList.add('active');
+      if (tipo === 'hoy') {
+        document.getElementById('seg-fecha-desde').value = fmt(hoy);
+        document.getElementById('seg-fecha-hasta').value = fmt(hoy);
+      } else if (tipo === 'ayer') {
+        const ayer = new Date(hoy - 86400000);
+        document.getElementById('seg-fecha-desde').value = fmt(ayer);
+        document.getElementById('seg-fecha-hasta').value = fmt(ayer);
+      } else if (tipo === 'semana') {
+        const lunes = new Date(hoy);
+        lunes.setDate(hoy.getDate() - hoy.getDay() + 1);
+        document.getElementById('seg-fecha-desde').value = fmt(lunes);
+        document.getElementById('seg-fecha-hasta').value = fmt(hoy);
+      } else {
+        document.getElementById('seg-fecha-desde').value = '';
+        document.getElementById('seg-fecha-hasta').value = '';
+      }
+      aplicarFiltroSeguimiento();
+    }
+
+    function limpiarFiltroSeguimiento() {
+      document.getElementById('seg-fecha-desde').value = '';
+      document.getElementById('seg-fecha-hasta').value = '';
+      document.querySelectorAll('[id^="sf-"]').forEach(b => b.classList.remove('active'));
+      document.getElementById('sf-todos')?.classList.add('active');
+      aplicarFiltroSeguimiento();
+    }
+
+    function aplicarFiltroSeguimiento() {
+      const desde = document.getElementById('seg-fecha-desde')?.value || '';
+      const hasta = document.getElementById('seg-fecha-hasta')?.value || '';
+      const q = document.getElementById('buscar-s')?.value.toLowerCase() || '';
+      let hayVisible = false;
+      document.querySelectorAll('#list-s .card').forEach(card => {
+        const txt = card.textContent.toLowerCase();
+        const matchQ = !q || txt.includes(q);
+        let matchF = true;
+        if (desde || hasta) {
+          const iso = card.dataset.fecha || '';
+          if (desde && iso < desde) matchF = false;
+          if (hasta && iso > hasta) matchF = false;
+        }
+        const show = matchQ && matchF;
+        card.style.display = show ? '' : 'none';
+        if (show) hayVisible = true;
+      });
+      document.querySelectorAll('#list-s [data-grupo]').forEach(grupo => {
+        const visibles = grupo.querySelectorAll('.card:not([style*="display: none"])').length;
+        grupo.style.display = visibles > 0 ? '' : 'none';
+      });
+      const empty = document.getElementById('seg-empty-fecha');
+      if (empty) empty.style.display = (!hayVisible && (desde || hasta)) ? 'block' : 'none';
+    }
+
+    function limpiarFiltroSeguimiento() {
+      document.getElementById('seg-fecha-desde').value = '';
+      document.getElementById('seg-fecha-hasta').value = '';
+      aplicarFiltroSeguimiento();
+    }
+
+    function filtrarSeguimiento() { aplicarFiltroSeguimiento(); }
+
+    // ================= FILTROS HISTORIAL =================
+    function setFiltroHistorial(tipo) {
+      const hoy = new Date();
+      const fmt = d => d.toISOString().split('T')[0];
+      document.querySelectorAll('[id^="hf-"]').forEach(b => b.classList.remove('active'));
+      document.getElementById('hf-'+tipo)?.classList.add('active');
+      if (tipo === 'hoy') {
+        document.getElementById('hist-fecha-desde').value = fmt(hoy);
+        document.getElementById('hist-fecha-hasta').value = fmt(hoy);
+      } else if (tipo === 'ayer') {
+        const ayer = new Date(hoy - 86400000);
+        document.getElementById('hist-fecha-desde').value = fmt(ayer);
+        document.getElementById('hist-fecha-hasta').value = fmt(ayer);
+      } else if (tipo === 'semana') {
+        const lunes = new Date(hoy);
+        lunes.setDate(hoy.getDate() - hoy.getDay() + 1);
+        document.getElementById('hist-fecha-desde').value = fmt(lunes);
+        document.getElementById('hist-fecha-hasta').value = fmt(hoy);
+      } else {
+        document.getElementById('hist-fecha-desde').value = '';
+        document.getElementById('hist-fecha-hasta').value = '';
+      }
+      filtrarHistorial();
+    }
+
+    function limpiarFiltroHistorial() {
+      document.getElementById('hist-fecha-desde').value = '';
+      document.getElementById('hist-fecha-hasta').value = '';
+      document.querySelectorAll('[id^="hf-"]').forEach(b => b.classList.remove('active'));
+      document.getElementById('hf-todos')?.classList.add('active');
+      filtrarHistorial();
+    }
+
+    function filtrarHistorial() {
+      const q = document.getElementById('buscar-h')?.value.toLowerCase() || '';
+      const desde = document.getElementById('hist-fecha-desde')?.value || '';
+      const hasta = document.getElementById('hist-fecha-hasta')?.value || '';
+      let hayVisible = false;
+      document.querySelectorAll('#list-h .card').forEach(card => {
+        const txt = card.textContent.toLowerCase();
+        const matchQ = !q || txt.includes(q);
+        let matchF = true;
+        const iso = card.dataset.fecha || '';
+        if (desde || hasta) {
+          if (desde && iso < desde) matchF = false;
+          if (hasta && iso > hasta) matchF = false;
+        }
+        const show = matchQ && matchF;
+        card.style.display = show ? '' : 'none';
+        if (show) hayVisible = true;
+      });
+      document.querySelectorAll('#list-h [data-grupo]').forEach(grupo => {
+        const visibles = grupo.querySelectorAll('.card:not([style*="display: none"])').length;
+        grupo.style.display = visibles > 0 ? '' : 'none';
+      });
+      const empty = document.getElementById('hist-empty-fecha');
+      if (empty) empty.style.display = (!hayVisible && (desde || hasta)) ? 'block' : 'none';
+    }
+
+    function limpiarFiltroHistorial() {
+      document.getElementById('hist-fecha-desde').value = '';
+      document.getElementById('hist-fecha-hasta').value = '';
+      filtrarHistorial();
+    }
+    function toggleMotivo(id) {
+      const box = document.getElementById(`mbox-${id}`);
+      box.classList.toggle('visible');
+      if (box.classList.contains('visible')) document.getElementById(`mot-${id}`).focus();
+    }
+    async function abrirWA(tel, nom, dia, id, guiaT, esAgencia) {
+      const docRef = db.collection("pedidos").doc(id);
+      const doc = await docRef.get();
+      const p = doc.data();
+      const msg = getMensaje(dia, nom, guiaT, p?.esAgencia, p?.tipoAgencia);
+      const ahora = new Date();
+      const fechaHora = ahora.toLocaleDateString('es-HN',{day:'2-digit',month:'short'}) + ' ' + ahora.toLocaleTimeString('es-HN',{hour:'2-digit',minute:'2-digit'});
+      const histKey = `historial_dia_${dia}`;
+      await docRef.update({
+        diaSeguimiento: Math.min(dia+1,12),
+        enviadoHoy: true,
+        fechaEnvioHoy: new Date().toDateString(),
+        [histKey]: fechaHora
+      });
+      const waUrl = `https://wa.me/${tel}?text=${encodeURIComponent(msg)}`;
+      setTimeout(() => { window.location.href = waUrl; }, 300);
+    }
+    async function marcarNoEntregado(id) {
+      const mot = document.getElementById(`mot-${id}`).value.trim();
+      if (!mot) { alert("Escribe el motivo de no entrega."); return; }
+      await db.collection("pedidos").doc(id).update({ estado:'No Entregado', motivo:mot, fechaCierre:Date.now() });
+    }
+    async function cambiarEstado(id, est) {
+      await db.collection("pedidos").doc(id).update({ estado:est, fechaCierre:Date.now() });
+    }
+
+    // ================= HISTORIAL =================
+    function cargarHistorial(filtro) {
+      historialFiltro = filtro || historialFiltro;
+      document.querySelectorAll('.filtro-btn').forEach(b => b.classList.remove('active'));
+      const ab = document.querySelector(`[data-filtro="${historialFiltro}"]`);
+      if (ab) ab.classList.add('active');
+      let q = db.collection("pedidos");
+      if (historialFiltro === 'entregado') q = q.where("estado","==","Entregado");
+      else if (historialFiltro === 'no') q = q.where("estado","==","No Entregado");
+      else q = q.where("estado","in",["Entregado","No Entregado"]);
+      q.onSnapshot(snap => {
+        const el = document.getElementById('list-h');
+        if (snap.empty) { el.innerHTML = `<div class="empty-state"><div class="empty-icon">📋</div><div class="empty-text">No hay registros aquí</div></div>`; return; }
+        const docs = snap.docs.sort((a,b) => (b.data().fechaCierre||b.data().fecha||0) - (a.data().fechaCierre||a.data().fecha||0));
+        const grupos = {};
+        docs.forEach(doc => {
+          const p = doc.data();
+          const ts = p.fechaCierre || p.fecha;
+          const fechaKey = ts ? new Date(ts).toLocaleDateString('es-HN',{weekday:'long',day:'2-digit',month:'long',year:'numeric'}) : 'Sin fecha';
+          const fechaISO = ts ? new Date(ts).toISOString().split('T')[0] : '';
+          if (!grupos[fechaISO]) grupos[fechaISO] = { label: fechaKey, docs: [] };
+          grupos[fechaISO].docs.push({ doc, fechaISO });
+        });
+        el.innerHTML = Object.entries(grupos).sort((a,b) => b[0].localeCompare(a[0])).map(([fechaISO, grupo]) => {
+          const cardsHtml = grupo.docs.map(({ doc, fechaISO }) => {
+            const p = doc.data(), es = p.estado === 'Entregado';
+            return `
+            <div class="card" data-fecha="${fechaISO}" style="border-left-color:${es?'#F97316':'var(--red)'};margin-bottom:8px;">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px;">
+                <div>
+                  <div style="font-weight:700;font-size:16px;">${p.nombre}</div>
+                  <div class="card-info" style="margin-top:4px;margin-bottom:0;">
+                    <span class="guia-badge">${p.guia}</span>
+                    ${p.servicio ? `<span class="badge ${p.servicio==='COD'?'badge-no':'badge-camino'}" style="font-size:9px;padding:2px 7px;">${p.servicio}</span>` : ''}
+                    ${p.departamento ? `<span style="font-size:10px;color:var(--muted);">📍 ${p.departamento}</span>` : ''}
+                  </div>
+                  <div style="margin-top:6px;font-size:11px;color:var(--muted);">
+                    📦 Despachado: <span style="color:#e2e8f0;font-weight:600;">${p.fecha ? new Date(p.fecha).toLocaleDateString('es-HN',{day:'2-digit',month:'short',year:'numeric'}) : '—'}</span>
+                    ${es && p.fechaCierre ? `&nbsp;·&nbsp; ✅ Entregado: <span style="color:#F97316;font-weight:700;">${new Date(p.fechaCierre).toLocaleDateString('es-HN',{day:'2-digit',month:'short',year:'numeric'})} <span style="color:#64748b;font-weight:400;font-size:10px;">${new Date(p.fechaCierre).toLocaleTimeString('es-HN',{hour:'2-digit',minute:'2-digit',hour12:true})}</span></span>` : ''}
+                    ${!es && p.fechaCierre ? `&nbsp;·&nbsp; ❌ Cerrado: <span style="color:var(--red);font-weight:600;">${new Date(p.fechaCierre).toLocaleDateString('es-HN',{day:'2-digit',month:'short',year:'numeric'})} <span style="color:#64748b;font-weight:400;font-size:10px;">${new Date(p.fechaCierre).toLocaleTimeString('es-HN',{hour:'2-digit',minute:'2-digit',hour12:true})}</span></span>` : ''}
+                  </div>
+                </div>
+                <span class="badge ${es?'badge-entregado':'badge-no'}">${p.estado}</span>
+              </div>
+              ${!es && p.motivo ? `<span class="motivo-tag">Motivo: ${p.motivo}</span>` : ''}
+              <div class="divider"></div>
+              ${es ? `
+              <button onclick="enviarMensajeEntrega('${p.telefono}','${p.nombre}')" class="btn" style="background:#25D366;color:#fff;padding:9px;font-size:12px;margin-bottom:6px;font-weight:700;">
+                💬 Enviar mensaje de entrega
+              </button>` : ''}
+              <button onclick="toggleHistorialMensajes('${doc.id}')" style="background:none;border:none;color:#64748b;font-size:11px;cursor:pointer;padding:2px 0;margin-bottom:4px;text-decoration:underline;display:block;">📜 Historial de mensajes</button>
+              <div id="hist-msg-${doc.id}" style="display:none;background:#0f1320;border-radius:8px;padding:8px;margin-bottom:6px;font-size:11px;">
+                ${(() => {
+                  let items = '';
+                  for(let d=1;d<=12;d++) {
+                    const fecha = p['historial_dia_'+d];
+                    if(fecha) items += '<div style="display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid #1a2035;"><span style="color:#94a3b8;">Día '+d+'</span><span style="color:#10b981;">'+fecha+'</span></div>';
+                  }
+                  return items || '<span style="color:#64748b;">Sin mensajes enviados</span>';
+                })()}
+              </div>
+              <button class="btn btn-red" style="padding:9px;font-size:10px;margin-bottom:0;" onclick="eliminarPedido('${doc.id}')">🗑 Eliminar</button>
+            </div>`;
+          }).join('');
+          return `
+          <div data-grupo="${fechaISO}" style="margin-bottom:6px;">
+            <div style="font-family:'Cormorant Garamond',serif;font-size:15px;font-weight:700;color:var(--orange);padding:8px 4px;border-bottom:2px solid var(--orange-light);margin-bottom:8px;text-transform:capitalize;">📅 ${grupo.label}</div>
+            ${cardsHtml}
+          </div>`;
+        }).join('');
+      });
+    }
+
+    function enviarGuiaAuto(tel, nombre, guiaTracking, docId) {
+      // Contar este envío en Firebase
+      db.collection("pedidos").doc(docId).update({
+        vecesEnviadoGuia: firebase.firestore.FieldValue.increment(1)
+      }).catch(e => console.log('Error contando:', e));
+      const TRACKING = 'https://tracking.goboxful.com/?shipment=';
+      const n = nombre.split(' ')[0];
+      const nc = n.charAt(0).toUpperCase() + n.slice(1).toLowerCase();
+      const link = TRACKING + guiaTracking;
+      const msg = `¡Hola ${nc}! 👋 Tu pedido ha sido despachado con éxito.\n\n📦 Guía de rastreo: *${guiaTracking}*\n\nPuedes rastrear tu paquete aquí:\n${link}\n\nEstaremos pendientes de la entrega. 🚀`;
+      const waUrl = `https://wa.me/${tel}?text=${encodeURIComponent(msg)}`;
+      window.location.href = waUrl;
+    }
+    async function eliminarDeSeguimiento(id) {
+      if (!confirm("¿Eliminar esta guía? Se borrará permanentemente.")) return;
+      await db.collection("pedidos").doc(id).delete();
+    }
+    async function eliminarPedido(id) {
+      if (!confirm("¿Eliminar este registro permanentemente?")) return;
+      await db.collection("pedidos").doc(id).delete();
+    }
+
+    // ================= ANALÍTICA =================
+    let todosLosPedidos = [];
+    let mesOffset = 0;
+    let deptoChart = null, codChart = null;
+    const DEPTO_COLORS_LIST = ['#E2622A', '#6366f1', '#f59e0b', '#3b82f6', '#27ae60', '#ec4899', '#14b8a6', '#f97316', '#8b5cf6', '#06b6d4', '#84cc16', '#ef4444', '#a855f7', '#0ea5e9', '#d97706', '#F97316', '#f43f5e', '#64748b'];
+    function cambiarMesAnalítica(delta) {
+      mesOffset += delta;
+      if (mesOffset > 0) { mesOffset = 0; return; }
+      actualizarAnaliticaMes();
+    }
+    function getMesActual() {
+      const ahora = new Date();
+      return new Date(ahora.getFullYear(), ahora.getMonth() + mesOffset, 1);
+    }
+    function cargarVentas() {
+      db.collection("pedidos").where("estado","==","Entregado").onSnapshot(snap => {
+        todosLosPedidos = snap.docs.map(doc => doc.data());
+        window._todosLosPedidosHist = snap.docs.map(doc => doc.data());
+        const total = snap.size;
+        document.getElementById('stat-total').textContent = total;
+        const ahora = new Date();
+        const meses = [];
+        for (let i = 5; i >= 0; i--) {
+          const d = new Date(ahora.getFullYear(), ahora.getMonth()-i, 1);
+          meses.push({ label: d.toLocaleDateString('es-HN',{month:'short',year:'2-digit'}), year:d.getFullYear(), month:d.getMonth(), count:0 });
+        }
+        todosLosPedidos.forEach(p => {
+          const ts = p.fechaCierre || p.fecha;
+          if (!ts) return;
+          const d = new Date(ts), m = meses.find(x => x.year===d.getFullYear() && x.month===d.getMonth());
+          if (m) m.count++;
+        });
+        const ctx = document.getElementById('ventasChart').getContext('2d');
+        if (ventasChart) ventasChart.destroy();
+        ventasChart = new Chart(ctx, {
+          type:'bar',
+          data:{ labels:meses.map(m=>m.label), datasets:[{ data:meses.map(m=>m.count), backgroundColor:'rgba(226,98,42,0.7)', borderColor:'#E2622A', borderWidth:2, borderRadius:6 }] },
+          options:{ responsive:true, plugins:{ legend:{display:false} }, scales:{ y:{ beginAtZero:true, ticks:{font:{family:'DM Sans',size:11}} }, x:{ticks:{font:{family:'DM Sans',size:11}}} } }
+        });
+        actualizarAnaliticaMes();
+        actualizarCodChart();
+        actualizarTasaEntrega(todosLosPedidos);
+        actualizarComparaMeses(todosLosPedidos);
+      });
+    }
+    function actualizarCodChart() {
+      const cod = todosLosPedidos.filter(p => p.servicio === 'COD').length;
+      const std = todosLosPedidos.filter(p => p.servicio !== 'COD').length;
+      const total = cod + std;
+      const leyenda = document.getElementById('cod-leyenda');
+      if (leyenda) leyenda.innerHTML = `
+        <span style="color:#f59e0b;font-weight:700;">● COD: ${cod} (${total?Math.round(cod/total*100):0}%)</span>
+        <span style="color:#F97316;font-weight:700;">● STD: ${std} (${total?Math.round(std/total*100):0}%)</span>`;
+      const ctx = document.getElementById('codChart')?.getContext('2d');
+      if (!ctx) return;
+      if (codChart) codChart.destroy();
+      codChart = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: ['COD', 'Estándar'],
+          datasets: [{ data: [cod, std],
+            backgroundColor: ['rgba(245,158,11,0.85)', 'rgba(249,115,22,0.75)'],
+            borderColor: ['#f59e0b','#F97316'], borderWidth: 2,
+            hoverOffset: 8 }]
+        },
+        options: {
+          responsive: true, cutout: '62%',
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: ctx => ` ${ctx.label}: ${ctx.raw} envíos` } }
+          }
+        }
+      });
+    }
+    function actualizarAnaliticaMes() {
+      const mesDate = getMesActual();
+      const year = mesDate.getFullYear();
+      const month = mesDate.getMonth();
+      const label = mesDate.toLocaleDateString('es-HN', {month:'long', year:'numeric'});
+      document.getElementById('mes-label-analitica').textContent = label;
+      const pedidosMes = todosLosPedidos.filter(p => {
+        const ts = p.fechaCierre || p.fecha;
+        if (!ts) return false;
+        const d = new Date(ts);
+        return d.getFullYear() === year && d.getMonth() === month;
+      });
+      const mesAnt = new Date(year, month - 1, 1);
+      const pedidosAnt = todosLosPedidos.filter(p => {
+        const ts = p.fechaCierre || p.fecha;
+        if (!ts) return false;
+        const d = new Date(ts);
+        return d.getFullYear() === mesAnt.getFullYear() && d.getMonth() === mesAnt.getMonth();
+      });
+      const ma = pedidosMes.length;
+      const mb = pedidosAnt.length;
+      const vari = mb > 0 ? Math.round(((ma-mb)/mb)*100) : (ma > 0 ? 100 : 0);
+      document.getElementById('stat-mes').textContent = ma;
+      const ve = document.getElementById('stat-var');
+      ve.textContent = (vari>=0?'+':'')+vari+'%';
+      ve.style.color = vari>=0?'var(--green)':'var(--red)';
+      const conteoDepto = {};
+      pedidosMes.forEach(p => {
+        const dep = p.departamento || 'Francisco Morazán';
+        conteoDepto[dep] = (conteoDepto[dep]||0) + 1;
+      });
+      renderGraficaDepto(conteoDepto, label);
+      renderRanking(conteoDepto);
+      db.collection("pedidos").where("estado","==","En Camino").get().then(s => {
+        generarConsejosIA(conteoDepto, ma, s.size, label);
+      });
+    }
+    function renderGraficaDepto(conteos, label) {
+      document.getElementById('chart-depto-title').textContent = `🥧 Envíos por departamento — ${label}`;
+      const entries = Object.entries(conteos).sort((a,b)=>b[1]-a[1]).filter(([,v])=>v>0);
+      if (entries.length === 0) {
+        document.getElementById('deptoChart').style.display = 'none';
+        document.getElementById('depto-leyenda').innerHTML = '<div style="text-align:center;color:var(--muted);font-size:13px;padding:20px;">Sin datos este mes</div>';
+        return;
+      }
+      document.getElementById('deptoChart').style.display = 'block';
+      const labels = entries.map(([d])=>d);
+      const data = entries.map(([,v])=>v);
+      const colors = entries.map((_,i)=>DEPTO_COLORS_LIST[i % DEPTO_COLORS_LIST.length]);
+      const ctx = document.getElementById('deptoChart').getContext('2d');
+      if (deptoChart) deptoChart.destroy();
+      deptoChart = new Chart(ctx, {
+        type:'doughnut',
+        data:{ labels, datasets:[{ data, backgroundColor:colors, borderWidth:2, borderColor:'#FAF7F2' }] },
+        options:{ responsive:true, cutout:'55%', plugins:{ legend:{display:false}, tooltip:{ callbacks:{ label:c=>`${c.label}: ${c.raw} envío${c.raw!==1?'s':''}` } } } }
+      });
+      document.getElementById('depto-leyenda').innerHTML = entries.map(([dep,count],i)=>`
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--gray);">
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span style="width:10px;height:10px;border-radius:50%;background:${colors[i]};display:inline-block;flex-shrink:0;"></span>
+            <span style="font-size:12px;font-weight:600;">${dep}</span>
+          </div>
+          <span style="font-size:13px;font-weight:700;color:${colors[i]};">${count}</span>
+        </div>`).join('');
+    }
+    function renderRanking(conteos) {
+      const el = document.getElementById('ranking-deptos');
+      const top5 = Object.entries(conteos).sort((a,b)=>b[1]-a[1]).slice(0,5);
+      if (top5.length === 0) {
+        el.innerHTML = '<div style="text-align:center;color:var(--muted);font-size:13px;padding:10px;">Sin datos</div>';
+        return;
+      }
+      const maxCount = top5[0][1];
+      const medals = ['🥇','🥈','🥉','4️⃣','5️⃣'];
+      el.innerHTML = top5.map(([dep,count],i)=>{
+        const pct = Math.round((count/maxCount)*100);
+        const color = DEPTO_COLORS_LIST[i];
+        return `
+        <div style="margin-bottom:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+            <span style="font-size:13px;font-weight:700;">${medals[i]} ${dep}</span>
+            <span style="font-size:13px;font-weight:700;color:${color};">${count} envío${count!==1?'s':''}</span>
+          </div>
+          <div style="background:var(--gray);height:6px;border-radius:4px;overflow:hidden;">
+            <div style="width:${pct}%;height:100%;background:${color};border-radius:4px;transition:width 0.4s;"></div>
+          </div>
+        </div>`;
+      }).join('');
+    }
+    async function generarConsejosIA(conteos, totalMes, enCamino, mesLabel) {
+      const el = document.getElementById('ia-consejos');
+      if (!el) return;
+      el.innerHTML = '';
+      await new Promise(r => setTimeout(r, 50));
+      el.innerHTML = '<div class="ia-loading">✨ Generando consejos...</div>';
+      const top = Object.entries(conteos).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([d,c])=>`${d}(${c})`).join(', ') || 'Sin datos';
+      const ahora = new Date();
+      const prompt = `Eres un asesor de negocio para ARK Honduras, tienda online. Hoy es ${ahora.toLocaleDateString('es-HN',{month:'long',day:'numeric',year:'numeric'})}. Analiza estos datos del mes ${mesLabel} y da exactamente 3 consejos cortos, prácticos y relevantes considerando fechas especiales próximas en Honduras (Día de la Madre mayo, Navidad diciembre, etc.):
+- Entregas este mes: ${totalMes}
+- Envíos activos: ${enCamino}  
+- Departamentos con más ventas: ${top}
+Responde SOLO los 3 consejos en español, sin numeración, de 1-2 oraciones cada uno, separados por | `;
+      try {
+        const res = await fetch("https://api.anthropic.com/v1/messages", {
+          method:"POST",
+          headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({ model:"claude-sonnet-4-20250514", max_tokens:400, messages:[{role:"user",content:prompt}] })
+        });
+        const data = await res.json();
+        const text = data.content?.[0]?.text || '';
+        const tips = text.split('|').map(t=>t.trim()).filter(t=>t.length>10).slice(0,3);
+        el.innerHTML = tips.length > 0 ? tips.map(t=>`<div class="ia-tip">💡 ${t}</div>`).join('') : '<div class="ia-tip">💡 Mantén actualizado el seguimiento de tus pedidos activos para mejorar la satisfacción del cliente.</div>';
+      } catch(e) {
+        el.innerHTML = '<div class="ia-tip">💡 Analiza los departamentos con más movimiento para optimizar tu inventario.</div>';
+      }
+    }
+
+    // ================= ADMIN =================
+    const ADMIN_USERS_KEY = 'ark_admin_users';
+    const ADMIN_ALARMAS_KEY = 'ark_alarmas';
+    const ADMIN_SESSION_KEY = 'ark_admin_session';
+    function getAdminUsers() {
+      try { const u = JSON.parse(localStorage.getItem(ADMIN_USERS_KEY) || '[]'); return [{ user: '@Hernandez2026', pass: 'Ark2026', default: true }, ...u]; } catch { return [{ user: '@Hernandez2026', pass: 'Ark2026', default: true }]; }
+    }
+    function getAlarmas() {
+      try { return JSON.parse(localStorage.getItem(ADMIN_ALARMAS_KEY) || '["09:00","10:00","14:30"]'); } catch { return ["09:00","10:00","14:30"]; }
+    }
+    function abrirAdmin() {
+      document.getElementById('admin-overlay').classList.add('open');
+      document.getElementById('admin-panel').classList.add('open');
+      const perfil = window._perfilActual;
+      const esAdmin = perfil?.esAdmin || perfil?.email === ADMIN_EMAIL;
+      if (esAdmin) {
+        mostrarAdminContenido();
+        cargarUsuarios();
+        cargarLog();
+      } else {
+        // No-admin: mostrar solo cerrar sesión
+        document.getElementById('admin-login-view').style.display = 'none';
+        document.getElementById('admin-content-view').style.display = 'none';
+        document.getElementById('admin-noauth-view').style.display = 'block';
+      }
+    }
+    function cerrarAdmin() {
+      document.getElementById('admin-overlay').classList.remove('open');
+      document.getElementById('admin-panel').classList.remove('open');
+    }
+    function loginAdmin() {
+      const user = document.getElementById('admin-user').value.trim();
+      const pass = document.getElementById('admin-pass').value.trim();
+      const users = getAdminUsers();
+      const found = users.find(u => u.user === user && u.pass === pass);
+      if (found) { localStorage.setItem(ADMIN_SESSION_KEY, '1'); document.getElementById('admin-err').style.display = 'none'; mostrarAdminContenido(); }
+      else { document.getElementById('admin-err').style.display = 'block'; }
+    }
+    function logoutAdmin() {
+      localStorage.removeItem(ADMIN_SESSION_KEY);
+      document.getElementById('admin-login-view').style.display = 'block';
+      document.getElementById('admin-content-view').style.display = 'none';
+      document.getElementById('admin-user').value = '';
+      document.getElementById('admin-pass').value = '';
+    }
+    async function mostrarAdminContenido() {
+      document.getElementById('admin-login-view').style.display = 'none';
+      document.getElementById('admin-content-view').style.display = 'block';
+      renderAlarmas();
+      await cargarClientesAdmin();
+      await cargarHistorialAdmin();
+      renderUsuarios();
+    }
+    function renderAlarmas() {
+      const alarmas = getAlarmas();
+      const el = document.getElementById('admin-alarmas-list');
+      el.innerHTML = alarmas.map((a, i) => `<div class="admin-row"><span style="font-weight:600;">🕐 ${a}</span><button class="admin-btn-sm admin-btn-red" onclick="eliminarAlarma(${i})">Eliminar</button></div>`).join('') || '<div style="color:var(--muted);font-size:12px;">No hay alarmas</div>';
+    }
+    function agregarAlarma() {
+      const hora = document.getElementById('nueva-alarma-hora').value;
+      if (!hora) return;
+      const alarmas = getAlarmas();
+      if (alarmas.includes(hora)) return alert('Esa hora ya existe');
+      alarmas.push(hora);
+      alarmas.sort();
+      localStorage.setItem(ADMIN_ALARMAS_KEY, JSON.stringify(alarmas));
+      renderAlarmas();
+      document.getElementById('nueva-alarma-hora').value = '';
+    }
+    function eliminarAlarma(i) {
+      const alarmas = getAlarmas();
+      alarmas.splice(i, 1);
+      localStorage.setItem(ADMIN_ALARMAS_KEY, JSON.stringify(alarmas));
+      renderAlarmas();
+    }
+    async function cargarClientesAdmin() {
+      const snap = await db.collection("pedidos").where("estado","==","En Camino").get();
+      const el = document.getElementById('admin-clientes-list');
+      if (snap.empty) { el.innerHTML = '<div style="color:var(--muted);font-size:12px;">No hay clientes en camino</div>'; return; }
+      el.innerHTML = snap.docs.map(doc => { const p = doc.data(); const dias = Math.floor((Date.now() - (p.fecha||0)) / 86400000); return `<div class="admin-row"><div><div style="font-weight:600;font-size:13px;">${p.nombre}</div><div style="font-size:10px;color:var(--muted);">${p.guia} · ${dias} día${dias!==1?'s':''}</div></div><span class="${p.servicio==='COD'?'tag-cod':'tag-std'}">${p.servicio||'STD'}</span></div>`; }).join('');
+    }
+    async function cargarHistorialAdmin() {
+      const snap = await db.collection("pedidos").where("estado","in",["Entregado","No Entregado"]).get();
+      const el = document.getElementById('admin-historial-list');
+      if (snap.empty) { el.innerHTML = '<div style="color:var(--muted);font-size:12px;">Sin historial</div>'; return; }
+      el.innerHTML = snap.docs.slice(0,10).map(doc => { const p = doc.data(); const es = p.estado === 'Entregado'; return `<div class="admin-row"><div><div style="font-weight:600;font-size:12px;">${p.nombre}</div><div style="font-size:10px;color:var(--muted);">${p.guia}</div></div><div style="text-align:right;"><span class="${p.servicio==='COD'?'tag-cod':'tag-std'}">${p.servicio||'STD'}</span><div style="font-size:10px;color:${es?'var(--green)':'var(--red)'};">${p.estado}</div></div></div>`; }).join('') + (snap.size > 10 ? `<div style="font-size:11px;color:var(--muted);text-align:center;padding:8px;">...y ${snap.size-10} más en el Excel</div>` : '');
+    }
+    async function descargarExcel() {
+      const snap = await db.collection("pedidos").get();
+      const rows = [['Nombre','Teléfono','Guía','Servicio','Tipo','Estado','Fecha','Motivo','Departamento']];
+      snap.docs.forEach(doc => { const p = doc.data(); const fecha = p.fecha ? new Date(p.fecha).toLocaleDateString('es-HN') : ''; rows.push([p.nombre||'', p.telefono||'', p.guia||'', p.servicio||'STD', p.esAgencia?'Agencia':'Domicilio', p.estado||'', fecha, p.motivo||'', p.departamento||'']); });
+      const csv = rows.map(r => r.map(c => `"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = `ARK_Clientes_${new Date().toLocaleDateString('es-HN').replace(/\//g,'-')}.csv`; a.click(); URL.revokeObjectURL(url);
+    }
+    function renderUsuarios() {
+      const users = JSON.parse(localStorage.getItem(ADMIN_USERS_KEY) || '[]');
+      const el = document.getElementById('admin-users-list');
+      const defaultHtml = '<div class="admin-row"><span style="font-size:12px;">@Hernandez2026</span><span style="font-size:10px;color:var(--muted);">Principal</span></div>';
+      el.innerHTML = defaultHtml + users.map((u, i) => `<div class="admin-row"><span style="font-size:12px;">${u.user}</span><button class="admin-btn-sm admin-btn-red" onclick="eliminarUsuario(${i})">Eliminar</button></div>`).join('');
+    }
+    function agregarUsuario() {
+      const user = document.getElementById('new-user-name').value.trim();
+      const pass = document.getElementById('new-user-pass').value.trim();
+      if (!user || !pass) return alert('Completa usuario y contraseña');
+      const users = JSON.parse(localStorage.getItem(ADMIN_USERS_KEY) || '[]');
+      users.push({ user, pass });
+      localStorage.setItem(ADMIN_USERS_KEY, JSON.stringify(users));
+      document.getElementById('new-user-name').value = '';
+      document.getElementById('new-user-pass').value = '';
+      renderUsuarios();
+    }
+    function eliminarUsuario(i) {
+      const users = JSON.parse(localStorage.getItem(ADMIN_USERS_KEY) || '[]');
+      users.splice(i, 1);
+      localStorage.setItem(ADMIN_USERS_KEY, JSON.stringify(users));
+      renderUsuarios();
+    }
+
+    // ================= NAVEGACIÓN =================
+    function irA(id) {
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+      const btn = document.querySelector(`[data-panel="${id}"]`);
+      if (btn) btn.classList.add('active');
+      if (id==='p-s') cargarSeguimiento();
+      if (id==='p-h') cargarHistorial();
+      if (id==='p-v') cargarVentas();
+    }
+
+
+    function exportarExcelMes() {
+      const mesInput = document.getElementById('excel-mes')?.value;
+      const todos = window._todosLosPedidosHist || [];
+      let pedidos = todos;
+      if (mesInput) {
+        const [y, m] = mesInput.split('-').map(Number);
+        pedidos = todos.filter(p => {
+          const d = new Date(p.fecha || p.fechaCierre || 0);
+          return d.getFullYear() === y && d.getMonth() === m - 1;
+        });
+      }
+      if (!pedidos.length) { alert('No hay datos para ese período'); return; }
+      const rows = pedidos.map(p => ({
+        'Nombre': p.nombre || '',
+        'Paquetería': p.guia?.startsWith('BH') ? 'Cargo Expreso' : 'Forza Delivery',
+        'Tipo': p.servicio || 'STD',
+        'Departamento': p.departamento || '',
+        'Estado': p.estado || '',
+        'Fecha Despacho': p.fecha ? new Date(p.fecha).toLocaleDateString('es-HN') : '',
+        'Fecha Entrega': p.fechaCierre ? new Date(p.fechaCierre).toLocaleDateString('es-HN') : ''
+      }));
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Envíos');
+      const label = mesInput || 'completo';
+      XLSX.writeFile(wb, `ARK_Envios_${label}.xlsx`);
+    }
+
+
+
+    function resaltarTarjeta(docId) {
+      const card = document.getElementById('card-' + docId);
+      if (!card) return;
+      card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      card.style.transition = 'box-shadow 0.3s, border-color 0.3s';
+      let on = true;
+      const intervalo = setInterval(() => {
+        card.style.boxShadow = on ? '0 0 24px rgba(249,115,22,0.8)' : 'none';
+        card.style.borderColor = on ? '#F97316' : '';
+        on = !on;
+      }, 400);
+      setTimeout(() => {
+        clearInterval(intervalo);
+        card.style.boxShadow = '';
+        card.style.borderColor = '';
+      }, 4000);
+    }
+    // ── ENVIAR MENSAJE ENTREGA + ENCUESTA ────────────────────────────
+    function enviarMensajeEntrega(tel, nombre) {
+      if (!tel || tel.length < 8) { alert('Este cliente no tiene teléfono registrado'); return; }
+      const n = nombre.split(' ')[0];
+      const nc = n.charAt(0).toUpperCase() + n.slice(1).toLowerCase();
+      const msg = '¡Hola ' + nc + '! 💛\n\nNos han informado que tu pedido ha llegado exitosamente. ✅📦\n\nMuchas gracias por tu compra y tu confianza, es un placer servirte. ¡Esperamos verte pronto! 🙌❤️\n\n— Flash Tracking 🚀';
+      const waUrl = 'https://wa.me/' + tel + '?text=' + encodeURIComponent(msg);
+      window.open(waUrl, '_blank');
+    }
+
+    // ── BÚSQUEDA GLOBAL ──────────────────────────────────────────────
+    let _todosParaBusqueda = [];
+    async function cargarDatosGlobales() {
+      try {
+        const [camino, cerrados] = await Promise.all([
+          db.collection('pedidos').where('estado','==','En Camino').get(),
+          db.collection('pedidos').where('estado','in',['Entregado','No Entregado']).get()
+        ]);
+        _todosParaBusqueda = [
+          ...camino.docs.map(d => ({...d.data(), _id: d.id, _estado: 'En Camino'})),
+          ...cerrados.docs.map(d => ({...d.data(), _id: d.id, _estado: d.data().estado}))
+        ];
+      } catch(e) {}
+    }
+
+    function buscarGlobal(q) {
+      const wrap = document.getElementById('resultados-globales');
+      const btnCerrar = document.getElementById('btn-cerrar-busqueda');
+      if (!q || q.length < 2) { wrap.style.display='none'; if(btnCerrar) btnCerrar.style.display='none'; return; }
+      if(btnCerrar) btnCerrar.style.display='block';
+      const ql = q.toLowerCase();
+      const resultados = _todosParaBusqueda.filter(p =>
+        (p.nombre||'').toLowerCase().includes(ql) ||
+        (p.guia||'').toLowerCase().includes(ql) ||
+        (p.telefono||'').includes(ql) ||
+        (p.departamento||'').toLowerCase().includes(ql)
+      ).slice(0,15);
+
+      if (!resultados.length) {
+        wrap.style.display='block';
+        wrap.innerHTML = '<div style="text-align:center;color:#64748b;padding:16px;font-size:13px;">Sin resultados para "'+q+'"</div>';
+        return;
+      }
+
+      wrap.style.display='block';
+      wrap.innerHTML = resultados.map(p => {
+        const color = p._estado==='Entregado'?'#10b981':p._estado==='No Entregado'?'#f43f5e':'#F97316';
+        const icon = p._estado==='Entregado'?'✅':p._estado==='No Entregado'?'❌':'🚚';
+        const fecha = p.fecha ? new Date(p.fecha).toLocaleDateString('es-HN',{day:'2-digit',month:'short'}) : '';
+        return `<div style="background:#0f1320;border-radius:10px;padding:10px 12px;margin-bottom:6px;border-left:3px solid ${color};">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <div style="font-weight:700;font-size:14px;">${p.nombre||'—'}</div>
+            <span style="font-size:10px;color:${color};font-weight:700;">${icon} ${p._estado}</span>
+          </div>
+          <div style="font-size:11px;color:#64748b;margin-top:3px;">${p.guia||''} · ${p.departamento||''} · ${fecha}</div>
+        </div>`;
+      }).join('');
+    }
+
+    function cerrarBusquedaGlobal() {
+      document.getElementById('busqueda-global').value = '';
+      document.getElementById('resultados-globales').style.display = 'none';
+      document.getElementById('btn-cerrar-busqueda').style.display = 'none';
+    }
+
+    // ── HISTORIAL DE MENSAJES ─────────────────────────────────────────
+    function toggleHistorialMensajes(docId) {
+      const el = document.getElementById('hist-msg-'+docId);
+      if (el) el.style.display = el.style.display==='none' ? 'block' : 'none';
+    }
+
+
+
+    async function cargarLog() {
+      const el = document.getElementById('admin-log-lista');
+      if (!el) return;
+      try {
+        const snap = await db.collection('logs').orderBy('fecha','desc').limit(50).get();
+        el.innerHTML = snap.docs.map(d => {
+          const l = d.data();
+          const fecha = new Date(l.fecha).toLocaleString('es-HN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',hour12:true});
+          return `<div style="padding:6px 0;border-bottom:1px solid #1a2035;font-size:12px;">
+            <span style="color:#F97316;font-weight:700;">${l.usuario}</span>
+            <span style="color:#94a3b8;"> registró </span>
+            <span style="color:#e2e8f0;font-weight:600;">${l.guia}</span>
+            <span style="color:#94a3b8;"> — ${l.nombre}</span>
+            <div style="color:#475569;font-size:10px;margin-top:1px;">${fecha}</div>
+          </div>`;
+        }).join('') || '<span style="color:#64748b;font-size:12px;">Sin actividad registrada</span>';
+      } catch(e) { el.innerHTML = '<span style="color:#64748b;font-size:12px;">Error cargando log</span>'; }
+    }
+
+    // ── ANALÍTICA: TASA DE ENTREGA ────────────────────────────────────
+    let tasaChart = null, comparaChart = null;
+
+    function actualizarTasaEntrega(pedidos) {
+      const entregados = pedidos.filter(p => p.estado === 'Entregado' && p.fecha && p.fechaCierre);
+      const en1a2 = entregados.filter(p => (p.fechaCierre - p.fecha) <= 2*86400000).length;
+      const en3a5 = entregados.filter(p => { const d=(p.fechaCierre-p.fecha)/86400000; return d>2&&d<=5; }).length;
+      const enMas5 = entregados.filter(p => (p.fechaCierre - p.fecha) > 5*86400000).length;
+      const total = en1a2+en3a5+enMas5 || 1;
+      const ley = document.getElementById('tasa-leyenda');
+      if(ley) ley.innerHTML = `
+        <span style="color:#10b981;font-weight:700;">✅ 1-2 días: ${en1a2} (${Math.round(en1a2/total*100)}%)</span>
+        <span style="color:#F97316;font-weight:700;">⚠️ 3-5 días: ${en3a5} (${Math.round(en3a5/total*100)}%)</span>
+        <span style="color:#f43f5e;font-weight:700;">🔴 +5 días: ${enMas5} (${Math.round(enMas5/total*100)}%)</span>`;
+      const ctx = document.getElementById('tasaChart')?.getContext('2d');
+      if(!ctx) return;
+      if(tasaChart) tasaChart.destroy();
+      tasaChart = new Chart(ctx, {
+        type:'doughnut',
+        data:{ labels:['1-2 días','3-5 días','+5 días'], datasets:[{
+          data:[en1a2,en3a5,enMas5],
+          backgroundColor:['rgba(16,185,129,0.8)','rgba(249,115,22,0.8)','rgba(244,63,94,0.8)'],
+          borderColor:['#10b981','#F97316','#f43f5e'], borderWidth:2
+        }]},
+        options:{ responsive:true, cutout:'60%', plugins:{ legend:{display:false} } }
+      });
+    }
+
+    function actualizarComparaMeses(pedidos) {
+      const ahora = new Date();
+      const mesActual = ahora.getMonth(), anioActual = ahora.getFullYear();
+      const mesAnterior = mesActual === 0 ? 11 : mesActual-1;
+      const anioAnterior = mesActual === 0 ? anioActual-1 : anioActual;
+      const enMes = (p, m, a) => { const d=new Date(p.fecha||0); return d.getMonth()===m && d.getFullYear()===a; };
+      const actual = pedidos.filter(p => enMes(p, mesActual, anioActual));
+      const anterior = pedidos.filter(p => enMes(p, mesAnterior, anioAnterior));
+      const nomActual = ahora.toLocaleString('es-HN',{month:'long'});
+      const nomAnterior = new Date(anioAnterior, mesAnterior).toLocaleString('es-HN',{month:'long'});
+      const ctx = document.getElementById('comparaChart')?.getContext('2d');
+      if(!ctx) return;
+      if(comparaChart) comparaChart.destroy();
+      comparaChart = new Chart(ctx, {
+        type:'bar',
+        data:{
+          labels:['Total envíos','Entregados','No entregados','En camino'],
+          datasets:[
+            { label:nomAnterior, data:[anterior.length, anterior.filter(p=>p.estado==='Entregado').length, anterior.filter(p=>p.estado==='No Entregado').length, anterior.filter(p=>p.estado==='En Camino').length], backgroundColor:'rgba(100,116,139,0.7)', borderRadius:4 },
+            { label:nomActual, data:[actual.length, actual.filter(p=>p.estado==='Entregado').length, actual.filter(p=>p.estado==='No Entregado').length, actual.filter(p=>p.estado==='En Camino').length], backgroundColor:'rgba(249,115,22,0.85)', borderRadius:4 }
+          ]
+        },
+        options:{ responsive:true, plugins:{ legend:{labels:{color:'#94a3b8',font:{size:11}}} }, scales:{ x:{ticks:{color:'#64748b',font:{size:9}}}, y:{ticks:{color:'#64748b'}, beginAtZero:true} } }
+      });
+    }
+    // ================= SWIPE =================
+    (function() {
+      const tabs = ['p-c','p-s','p-h','p-v'];
+      let startX = 0, startY = 0, isDragging = false;
+      document.body.addEventListener('touchstart', e => { startX = e.touches[0].clientX; startY = e.touches[0].clientY; isDragging = true; }, { passive: true });
+      document.body.addEventListener('touchend', e => {
+        if (!isDragging) return;
+        isDragging = false;
+        const dx = e.changedTouches[0].clientX - startX;
+        const dy = Math.abs(e.changedTouches[0].clientY - startY);
+        if (Math.abs(dx) < 60 || dy > 80) return;
+        const current = tabs.findIndex(t => document.getElementById(t)?.classList.contains('active'));
+        if (dx < 0 && current < tabs.length-1) irA(tabs[current+1]);
+        if (dx > 0 && current > 0) irA(tabs[current-1]);
+      }, { passive: true });
+    })();
+
+    // Sonido para notificaciones
+    function sonarNotif() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.frequency.setValueAtTime(880, ctx.currentTime);
+        osc.frequency.setValueAtTime(1100, ctx.currentTime + 0.1);
+        gain.gain.setValueAtTime(0.3, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
+        osc.start(ctx.currentTime);
+        osc.stop(ctx.currentTime + 0.3);
+      } catch(e) {}
+    }
+
+    // ================= AUTH =================
+    // (Inicializado al final del body)
+    function _initAuth() { auth.onAuthStateChanged(async (user) => {
+      if (user) {
+        usuarioActual = user;
+        try {
+          const perfil = await db.collection('perfiles').doc(user.uid).get();
+          const datos = perfil.exists ? perfil.data() : {};
+          const nombre = datos.nombre ? datos.nombre.split(' ')[0] : '';
+          const bienEl = document.getElementById('splash-bienvenido');
+          if (bienEl) bienEl.textContent = nombre ? `Bienvenido, ${nombre}` : 'Bienvenido';
+          window._perfilActual = datos;
+        } catch(e) { window._perfilActual = {}; }
+        document.getElementById('auth-screen').style.display = 'none';
+        document.getElementById('app-root').style.display = 'block';
+        iniciarApp();
+      } else {
+        usuarioActual = null;
+        window._perfilActual = null;
+        // Ocultar spinner, mostrar formulario
+        const loading = document.getElementById('auth-loading');
+        const formLogin = document.getElementById('auth-form-login');
+        const toggleBtn = document.getElementById('auth-toggle-btn');
+        if (loading) loading.style.display = 'none';
+        if (formLogin) formLogin.style.display = 'block';
+        if (toggleBtn) toggleBtn.style.display = 'block';
+        document.getElementById('auth-screen').style.display = 'flex';
+        document.getElementById('app-root').style.display = 'none';
+      }
+    }); } // fin _initAuth
+
+    function iniciarApp() {
+      // Detectar deep link de notificación
+      const params = new URLSearchParams(window.location.search);
+      const pedidoId = params.get('pedido');
+      const tab = params.get('tab') || 'p-s';
+      if (pedidoId) {
+        irA(tab);
+        // Esperar a que carguen las tarjetas y luego resaltar
+        setTimeout(() => resaltarTarjeta(pedidoId), 2500);
+        // Limpiar URL sin recargar
+        window.history.replaceState({}, '', window.location.pathname);
+      } else {
+        irA('p-c');
+      }
+      registrarSW();
+      cargarDatosGlobales();
+      if (localStorage.getItem('notif_activas') === '1' && Notification.permission === 'granted') {
+        document.getElementById('bell-dot').classList.add('visible');
+        const s = document.getElementById('notif-status');
+        if (s) { s.style.display = 'block'; s.textContent = '🔔 Activo — recordatorios a las 9:00 AM y 2:30 PM'; s.className = 'notif-status ok'; setTimeout(() => { s.style.display = 'none'; }, 3000); }
+        programarAmbas();
+      }
+    }
+
+    window.addEventListener('load', () => { /* auth listener ya arranca */ });
+
+    // Registrar
+    async function authRegistrar() {
+      const nombre = document.getElementById('auth-nombre').value.trim();
+      const apellido = document.getElementById('auth-apellido').value.trim();
+      const email = document.getElementById('auth-reg-email').value.trim();
+      const pass = document.getElementById('auth-reg-pass').value.trim();
+      const err = document.getElementById('auth-error');
+      if (!nombre || !apellido || !email || !pass) { err.textContent = 'Completa todos los campos'; return; }
+      if (pass.length < 6) { err.textContent = 'La contraseña debe tener al menos 6 caracteres'; return; }
+      try {
+        err.textContent = '';
+        const cred = await auth.createUserWithEmailAndPassword(email, pass);
+        const esAdmin = email.toLowerCase() === ADMIN_EMAIL.toLowerCase();
+        await db.collection('perfiles').doc(cred.user.uid).set({
+          nombre, apellido, email: email.toLowerCase(),
+          esAdmin, fechaRegistro: Date.now(), uid: cred.user.uid
+        });
+      } catch(e) {
+        const msgs = { 'auth/email-already-in-use':'Ese correo ya está registrado. Inicia sesión.', 'auth/invalid-email':'Correo no válido', 'auth/weak-password':'Contraseña muy corta' };
+        err.textContent = msgs[e.code] || e.message;
+      }
+    }
+
+    // Iniciar sesión
+    async function authLogin() {
+      const email = document.getElementById('auth-email').value.trim();
+      const pass = document.getElementById('auth-pass').value.trim();
+      const err = document.getElementById('auth-error');
+      if (!email || !pass) { err.textContent = 'Ingresa correo y contraseña'; return; }
+      try {
+        err.textContent = '';
+        await auth.signInWithEmailAndPassword(email, pass);
+      } catch(e) {
+        const msgs = { 'auth/user-not-found':'No existe una cuenta con ese correo', 'auth/wrong-password':'Contraseña incorrecta', 'auth/invalid-credential':'Correo o contraseña incorrectos' };
+        err.textContent = msgs[e.code] || 'Error al iniciar sesión';
+      }
+    }
+
+    // Cerrar sesión
+    async function authLogout() {
+      if (!confirm('¿Cerrar sesión?')) return;
+      await auth.signOut();
+      cerrarAdmin();
+    }
+
+    // Alternar login/registro
+    function toggleAuthMode() {
+      const isLogin = document.getElementById('auth-form-login').style.display !== 'none';
+      document.getElementById('auth-form-login').style.display = isLogin ? 'none' : 'block';
+      document.getElementById('auth-form-registro').style.display = isLogin ? 'block' : 'none';
+      document.getElementById('auth-toggle-btn').textContent = isLogin ? '¿Ya tienes cuenta? Iniciar sesión' : '¿No tienes cuenta? Crear cuenta';
+      document.getElementById('auth-error').textContent = '';
+      // Copiar email si ya lo escribió
+      if (!isLogin) {
+        const em = document.getElementById('auth-email').value.trim();
+        if (em) document.getElementById('auth-reg-email').value = em;
+      }
+    }
+
+    // Excel export
+    function exportarExcel() {
+      const mes = document.getElementById('mes-label-analitica')?.textContent || 'mes';
+      const pedidos = (window._todosLosPedidosHist || []);
+      if (!pedidos.length) { alert('No hay datos para exportar'); return; }
+      const rows = pedidos.map(p => ({
+        'Nombre': p.nombre || '',
+        'Guía': p.guia || '',
+        'Teléfono': p.telefono || '',
+        'Departamento': p.departamento || '',
+        'Servicio': p.servicio || '',
+        'Estado': p.estado || '',
+        'Fecha Despacho': p.fecha ? new Date(p.fecha).toLocaleDateString('es-HN') : '',
+        'Fecha Entrega': p.fechaCierre ? new Date(p.fechaCierre).toLocaleDateString('es-HN') : '',
+        'Hora Entrega': p.fechaCierre ? new Date(p.fechaCierre).toLocaleTimeString('es-HN',{hour:'2-digit',minute:'2-digit',hour12:true}) : '',
+        'Agencia': p.esAgencia ? 'Sí' : 'No',
+        'Motivo No Entrega': p.motivo || ''
+      }));
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Envíos');
+      XLSX.writeFile(wb, `ARK_Envios_${mes.replace(/\s/g,'_')}.xlsx`);
+    }
+
+    // Cargar usuarios (solo admin)
+    async function cargarUsuarios() {
+      const lista = document.getElementById('admin-usuarios-lista');
+      if (!lista) return;
+      const perfil = window._perfilActual;
+      if (!perfil?.esAdmin) { lista.innerHTML = '<p style="color:var(--muted);font-size:12px;">Solo el administrador puede ver los usuarios.</p>'; return; }
+      lista.innerHTML = '<p style="color:var(--muted);font-size:12px;">Cargando...</p>';
+      const snap = await db.collection('perfiles').orderBy('fechaRegistro','desc').get();
+      lista.innerHTML = snap.docs.map(doc => {
+        const u = doc.data();
+        return `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #1a2035;">
+          <div>
+            <div style="font-weight:700;font-size:13px;color:#e2e8f0;">${u.nombre} ${u.apellido}</div>
+            <div style="font-size:11px;color:var(--muted);">${u.email} ${u.esAdmin?'<span style="color:#F97316;font-weight:700;">★ Admin</span>':''}</div>
+          </div>
+          ${u.email !== ADMIN_EMAIL ? `<button onclick="toggleAdmin('${doc.id}',${!u.esAdmin})" style="background:none;border:1px solid #2a3347;color:var(--muted);border-radius:8px;padding:4px 10px;font-size:10px;cursor:pointer;">${u.esAdmin?'Quitar admin':'Hacer admin'}</button>` : ''}
+        </div>`;
+      }).join('') || '<p style="color:var(--muted);font-size:12px;">Sin usuarios registrados</p>';
+    }
+
+    async function toggleAdmin(uid, estado) {
+      await db.collection('perfiles').doc(uid).update({ esAdmin: estado });
+      cargarUsuarios();
+    }
+  </script>
+</head>
+
+<body>
+
+<!-- ── PANTALLA AUTH ─────────────────────────────── -->
+<div id="auth-screen" style="display:flex;position:fixed;inset:0;background:#080b12;z-index:9998;align-items:center;justify-content:center;flex-direction:column;padding:24px;overflow:hidden;">
+  <!-- Fondo tecnológico animado -->
+  <canvas id="auth-bg-canvas" style="position:absolute;inset:0;width:100%;height:100%;opacity:0.35;pointer-events:none;"></canvas>
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse at 50% 30%,rgba(249,115,22,0.08) 0%,transparent 60%);pointer-events:none;"></div>
+  <div style="width:100%;max-width:380px;">
+    <div style="text-align:center;margin-bottom:28px;">
+      <img src="flash-logo.png" alt="Flash Tracking" style="width:150px;border-radius:20px;box-shadow:0 0 28px rgba(249,115,22,0.6),0 0 60px rgba(249,115,22,0.2);margin-bottom:12px;"/>
+      <div style="font-size:10px;color:#64748b;letter-spacing:2px;text-transform:uppercase;margin-bottom:4px;">Rápido · Seguro · Confiable</div>
+    </div>
+    <!-- Spinner de carga inicial -->
+    <div id="auth-loading" style="text-align:center;padding:20px;">
+      <div style="width:32px;height:32px;border:3px solid #1a2035;border-top-color:#F97316;border-radius:50%;animation:spin 0.8s linear infinite;margin:0 auto 12px;"></div>
+      <div style="font-size:12px;color:#64748b;letter-spacing:1px;">Verificando sesión...</div>
+    </div>
+    <style>@keyframes spin{to{transform:rotate(360deg)}}</style>
+    <!-- LOGIN -->
+    <div id="auth-form-login" style="display:none;">
+      <div style="font-size:18px;font-weight:700;color:#e2e8f0;margin-bottom:16px;text-align:center;">Iniciar sesión</div>
+      <input id="auth-email" type="email" placeholder="Correo electrónico" style="width:100%;background:#0f1320;border:1px solid #2a3347;border-radius:10px;padding:12px 14px;color:#e2e8f0;font-size:14px;margin-bottom:10px;box-sizing:border-box;outline:none;" autocomplete="email">
+      <input id="auth-pass" type="password" placeholder="Contraseña" style="width:100%;background:#0f1320;border:1px solid #2a3347;border-radius:10px;padding:12px 14px;color:#e2e8f0;font-size:14px;margin-bottom:14px;box-sizing:border-box;outline:none;" onkeydown="if(event.key==='Enter')authLogin()">
+      <button onclick="authLogin()" style="width:100%;background:#F97316;color:#080b12;border:none;border-radius:12px;padding:14px;font-size:15px;font-weight:700;cursor:pointer;letter-spacing:1px;">Entrar</button>
+    </div>
+    <!-- REGISTRO -->
+    <div id="auth-form-registro" style="display:none;">
+      <div style="font-size:18px;font-weight:700;color:#e2e8f0;margin-bottom:16px;text-align:center;">Crear cuenta</div>
+      <div style="display:flex;gap:8px;margin-bottom:10px;">
+        <input id="auth-nombre" type="text" placeholder="Nombre" style="flex:1;background:#0f1320;border:1px solid #2a3347;border-radius:10px;padding:12px 14px;color:#e2e8f0;font-size:14px;box-sizing:border-box;outline:none;" autocomplete="given-name">
+        <input id="auth-apellido" type="text" placeholder="Apellido" style="flex:1;background:#0f1320;border:1px solid #2a3347;border-radius:10px;padding:12px 14px;color:#e2e8f0;font-size:14px;box-sizing:border-box;outline:none;" autocomplete="family-name">
+      </div>
+      <input id="auth-reg-email" type="email" placeholder="Correo electrónico" style="width:100%;background:#0f1320;border:1px solid #2a3347;border-radius:10px;padding:12px 14px;color:#e2e8f0;font-size:14px;margin-bottom:10px;box-sizing:border-box;outline:none;" autocomplete="email">
+      <input id="auth-reg-pass" type="password" placeholder="Contraseña (mín. 6 caracteres)" style="width:100%;background:#0f1320;border:1px solid #2a3347;border-radius:10px;padding:12px 14px;color:#e2e8f0;font-size:14px;margin-bottom:14px;box-sizing:border-box;outline:none;">
+      <button onclick="authRegistrar()" style="width:100%;background:#F97316;color:#080b12;border:none;border-radius:12px;padding:14px;font-size:15px;font-weight:700;cursor:pointer;letter-spacing:1px;">Crear cuenta</button>
+    </div>
+    <div id="auth-error" style="color:#f43f5e;font-size:12px;text-align:center;margin-top:10px;min-height:16px;"></div>
+    <button id="auth-toggle-btn" onclick="toggleAuthMode()" style="display:none;" style="width:100%;background:none;border:none;color:#F97316;font-size:13px;cursor:pointer;margin-top:12px;text-decoration:underline;">¿No tienes cuenta? Crear cuenta</button>
+  </div>
+</div>
+
+<!-- ── APP ROOT ───────────────────────────────────── -->
+<div id="app-root" style="display:none;">
+
+<!-- ── INTRO SPLASH ─────────────────────────────── -->
+<div id="ark-splash" onclick="cerrarSplash()" style="
+  position:fixed;inset:0;background:#000;z-index:9999;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  cursor:pointer;overflow:hidden;
+">
+  <canvas id="ark-canvas" style="position:absolute;inset:0;width:100%;height:100%;"></canvas>
+  <div id="ark-logo-splash" style="
+    position:relative;z-index:2;text-align:center;
+    opacity:0;transform:scale(0.8);
+    transition:opacity 0.8s ease, transform 0.8s ease;
+  ">
+    <!-- Logo imagen ARK -->
+    <div style="position:relative;display:inline-block;">
+      <div style="position:absolute;inset:-20px;border-radius:32px;background:radial-gradient(ellipse at center,rgba(249,115,22,0.5) 0%,rgba(249,115,22,0) 70%);filter:blur(16px);z-index:0;"></div>
+      <img src="flash-logo.png" alt="Flash Tracking" style="position:relative;z-index:1;width:min(140px,40vw);border-radius:16px;box-shadow:0 0 24px rgba(249,115,22,0.5);"/>
+    </div>
+    <div id="splash-bienvenido" style="margin-top:18px;font-family:'Cormorant Garamond',serif;font-size:28px;font-weight:600;color:#e2e8f0;letter-spacing:4px;">Bienvenido</div>
+    <div style="margin-top:6px;font-size:9px;color:#555;letter-spacing:3px;text-transform:uppercase;">toca para continuar</div>
+  </div>
+</div>
+
+<script>
+(function() {
+  const canvas = document.getElementById('ark-canvas');
+  const ctx = canvas.getContext('2d');
+  const splash = document.getElementById('ark-splash');
+  const logoEl = document.getElementById('ark-logo-splash');
+  let particles = [];
+  let animId;
+
+  function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  // Crear partículas doradas
+  function crearParticulas() {
+    particles = [];
+    const count = 120;
+    for (let i = 0; i < count; i++) {
+      const cx = canvas.width / 2;
+      const cy = canvas.height / 2 - 30;
+      const angulo = Math.random() * Math.PI * 2;
+      const radio = Math.random() * Math.max(canvas.width, canvas.height) * 0.6;
+      particles.push({
+        x: cx + Math.cos(angulo) * radio,
+        y: cy + Math.sin(angulo) * radio,
+        tx: cx + (Math.random() - 0.5) * 140,
+        ty: cy + (Math.random() - 0.5) * 140,
+        size: Math.random() * 2.5 + 0.5,
+        alpha: Math.random() * 0.8 + 0.2,
+        speed: Math.random() * 0.03 + 0.02,
+        color: Math.random() > 0.4 ? '#F97316' : '#FFD700',
+        t: 0,
+        delay: Math.random() * 0.3
+      });
+    }
+  }
+
+  function animar() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    let todas = true;
+    particles.forEach(p => {
+      if (p.t < p.delay) { p.t += 0.016; return; }
+      p.t = Math.min(p.t + p.speed, 1);
+      const prog = p.t < p.delay ? 0 : Math.min((p.t - p.delay) / (1 - p.delay), 1);
+      const ease = 1 - Math.pow(1 - prog, 3);
+      const cx = p.x + (p.tx - p.x) * ease;
+      const cy = p.y + (p.ty - p.y) * ease;
+      if (prog < 1) todas = false;
+      ctx.globalAlpha = p.alpha * (prog < 0.3 ? prog / 0.3 : 1);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(cx, cy, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    // Efecto brillo central
+    const grd = ctx.createRadialGradient(canvas.width/2, canvas.height/2-30, 0, canvas.width/2, canvas.height/2-30, 80);
+    grd.addColorStop(0, 'rgba(249,115,22,0.08)');
+    grd.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = grd;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    animId = requestAnimationFrame(animar);
+    if (todas) {
+      setTimeout(() => {
+        logoEl.style.opacity = '1';
+        logoEl.style.transform = 'scale(1)';
+      }, 100);
+    }
+  }
+
+  crearParticulas();
+  animar();
+
+  window.cerrarSplash = function() {
+    splash.style.transition = 'opacity 0.5s ease';
+    splash.style.opacity = '0';
+    cancelAnimationFrame(animId);
+    setTimeout(() => { splash.style.display = 'none'; }, 500);
+  };
+
+  // Auto-cerrar después de 6 segundos si no toca
+  setTimeout(cerrarSplash, 6000);
+})();
+</script>
+  <header style="justify-content:space-between;padding:10px 16px;align-items:center;">
+    <img src="flash-logo.png" alt="Flash Tracking" style="height:38px;filter:drop-shadow(0 0 6px rgba(249,115,22,0.4));"/>
+    <div style="display:flex;align-items:center;gap:2px;">
+<button class="bell-btn" onclick="abrirAdmin()" title="Administrador" style="font-size:18px;">⚙️</button>
+
+    </div>
+  </header>
+  <div id="notif-status" class="notif-status" style="display:none;"></div>
+
+
+  <div style="background:#080b12;padding:4px 16px 4px;border-bottom:1px solid #1a2035;display:flex;align-items:center;justify-content:center;gap:10px;">
+    <img src="flash-logo.png" alt="Flash Tracking" style="height:30px;filter:drop-shadow(0 0 8px rgba(249,115,22,0.5));border-radius:6px;"/>
+    <div style="line-height:1.1;">
+      <div style="font-family:'DM Sans',sans-serif;font-size:16px;font-weight:900;color:#fff;letter-spacing:0.5px;">Flash <span style="color:#F97316;">Tracking</span></div>
+      <div style="font-size:8px;color:#475569;letter-spacing:1.5px;text-transform:uppercase;">Rápido · Seguro · Confiable</div>
+    </div>
+  </div>
+  <nav>
+    <button class="nav-btn" data-panel="p-c" onclick="irA('p-c')">Despacho</button>
+    <button class="nav-btn" data-panel="p-s" onclick="irA('p-s')">Seguimiento</button>
+    <button class="nav-btn" data-panel="p-h" onclick="irA('p-h')">Historial</button>
+    <button class="nav-btn" data-panel="p-v" onclick="irA('p-v')">Analítica</button>
+
+  </nav>
+
+  <!-- PANEL ADMIN -->
+  <div class="admin-overlay" id="admin-overlay" onclick="cerrarAdmin()"></div>
+  <div class="admin-panel" id="admin-panel">
+    <div class="admin-header">
+      <div class="admin-title">⚙️ Administrador</div>
+      <button class="notif-close" onclick="cerrarAdmin()">✕</button>
+    </div>
+    <!-- Vista no-admin: solo cerrar sesión -->
+    <div id="admin-noauth-view" style="display:none;padding:24px;">
+      <div style="font-family:'Cormorant Garamond',serif;font-size:18px;font-weight:700;color:#e2e8f0;margin-bottom:8px;">⚙️ Configuración</div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:24px;">Sesión activa</div>
+      <button class="btn btn-red" style="padding:12px;" onclick="authLogout()">🚪 Cerrar sesión</button>
+    </div>
+    <!-- Vista login local (legacy, oculto) -->
+    <div id="admin-login-view" style="display:none;">
+    </div>
+    <!-- Vista admin completo -->
+    <div id="admin-content-view" style="display:none;">
+
+      <div class="admin-section">
+        <div class="admin-section-title">⚠️ Sin entregar (más antiguos primero)</div>
+        <div id="admin-clientes-list"></div>
+      </div>
+      <div class="admin-section">
+        <div class="admin-section-title">📦 Historial completo</div>
+        <div id="admin-historial-list"></div>
+        <button class="btn btn-black" style="margin-top:12px;font-size:11px;padding:10px;" onclick="descargarExcel()">📥 Descargar Excel (completo)</button>
+      </div>
+      <div class="admin-section">
+        <div class="admin-section-title">📊 Exportar por mes</div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <input type="month" id="excel-mes" class="admin-input" style="margin-bottom:0;flex:1;">
+          <button class="admin-btn-sm admin-btn-green" onclick="exportarExcelMes()">📥 Excel</button>
+        </div>
+      </div>
+      <div class="admin-section">
+        <div class="admin-section-title">📋 Log de actividad</div>
+        <div id="admin-log-lista" style="max-height:200px;overflow-y:auto;"></div>
+      </div>
+      <div class="admin-section">
+        <div class="admin-section-title">👥 Usuarios registrados</div>
+        <div id="admin-usuarios-lista"></div>
+      </div>
+      <div style="padding:16px;display:flex;flex-direction:column;gap:8px;">
+        <button class="btn btn-red" style="padding:12px;" onclick="authLogout()">🚪 Cerrar sesión</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PANEL NOTIFICACIONES -->
+  <div class="notif-overlay" id="notif-overlay" onclick="cerrarNotifPanel()"></div>
+  <div class="notif-panel" id="notif-panel">
+    <div class="notif-panel-header">
+      <div class="notif-panel-title">🔔 Pendientes</div>
+      <button class="notif-close" onclick="cerrarNotifPanel()">✕</button>
+    </div>
+    <div class="notif-count" id="notif-panel-count"></div>
+    <div class="notif-list" id="notif-panel-list"></div>
+    <div style="padding:12px 16px; border-top:1px solid var(--gray2); flex-shrink:0;">
+      <button class="btn btn-black" style="font-size:11px; padding:10px; margin-bottom:0;" onclick="iniciarNotificaciones()">
+        ⏰ Activar recordatorios 9am y 2:30pm
+      </button>
+    </div>
+  </div>
+
+  <!-- DESPACHO -->
+  <div id="p-c" class="panel active">
+    <div class="section-title">Despacho <span>✦</span></div>
+
+    <!-- CUADRITO 1: AUTOMÁTICO -->
+    <div style="background:#0f1320;border:2px solid #F97316;border-radius:14px;padding:14px;margin-bottom:14px;">
+      <div style="font-size:11px;font-weight:700;color:#F97316;letter-spacing:1px;text-transform:uppercase;margin-bottom:10px;">⚡ Registro Automático</div>
+      <div style="font-size:11px;color:#64748b;margin-bottom:10px;">Sube el PDF → las guías van directo a Seguimiento</div>
+      <div class="file-wrap" onclick="document.getElementById('pdf-auto').click()" style="margin-bottom:0;border-color:#F97316;">
+        <input type="file" id="pdf-auto" accept=".pdf" onchange="leerPDFAuto(this.files[0])">
+        <div class="file-icon">⚡</div>
+        <div class="file-text">Toca para subir guías PDF</div>
+        <div class="file-name" id="file-name-auto"></div>
+      </div>
+    </div>
+
+    <!-- CUADRITO 2: MANUAL -->
+    <div style="background:#0f1320;border:1px solid #2a3347;border-radius:14px;padding:14px;margin-bottom:14px;">
+      <div style="font-size:11px;font-weight:700;color:#e2e8f0;letter-spacing:1px;text-transform:uppercase;margin-bottom:10px;">✏️ Registro Manual</div>
+      <div style="font-size:11px;color:#64748b;margin-bottom:10px;">Sube el PDF → revisa y edita antes de registrar</div>
+      <div class="file-wrap" onclick="document.getElementById('pdf-input').click()" style="margin-bottom:0;">
+        <input type="file" id="pdf-input" accept=".pdf" onchange="leerPDF(this.files[0])">
+        <div class="file-icon">📎</div>
+        <div class="file-text">Toca para subir guías PDF</div>
+        <div class="file-name" id="file-name"></div>
+      </div>
+    </div>
+
+    <div id="list-c"></div>
+  </div>
+
+  <!-- SEGUIMIENTO -->
+  <div id="p-s" class="panel">
+    <div class="section-title">Seguimiento <span>✦</span></div>
+    <input type="search" id="buscar-s" placeholder="🔍 Buscar cliente o guía..." oninput="filtrarSeguimiento()" class="edit-input" style="margin-bottom:10px;font-size:14px;padding:8px 4px;">
+    <!-- Filtro calendario Seguimiento -->
+    <div style="background:#0f1320;border-radius:12px;padding:12px;margin-bottom:14px;border:1px solid #1a2035;">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <div style="flex:1;">
+          <div style="font-size:9px;color:var(--muted);font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-bottom:4px;">📅 Desde</div>
+          <input type="date" id="seg-fecha-desde" class="edit-input" style="margin-bottom:0;font-size:13px;" onchange="aplicarFiltroSeguimiento()">
+        </div>
+        <div style="flex:1;">
+          <div style="font-size:9px;color:var(--muted);font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-bottom:4px;">📅 Hasta</div>
+          <input type="date" id="seg-fecha-hasta" class="edit-input" style="margin-bottom:0;font-size:13px;" onchange="aplicarFiltroSeguimiento()">
+        </div>
+        <button onclick="limpiarFiltroSeguimiento()" style="background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer;padding:4px;margin-top:14px;" title="Limpiar">✕</button>
+      </div>
+    </div>
+    <div id="seg-empty-fecha" style="display:none;text-align:center;padding:32px 16px;color:var(--muted);font-size:14px;">
+      📭 No hay guías despachadas en esta fecha
+    </div>
+    <div id="list-s"></div>
+  </div>
+
+  <!-- HISTORIAL -->
+  <div id="p-h" class="panel">
+    <div class="section-title">Historial <span>✦</span></div>
+    <!-- Búsqueda global en historial -->
+    <div style="background:#0f1320;border-radius:12px;padding:10px 12px;margin-bottom:12px;border:1px solid #1a2035;">
+      <div style="display:flex;gap:8px;align-items:center;">
+        <input id="busqueda-global" type="search" placeholder="🔍 Buscar por nombre, guía, teléfono, departamento..." oninput="buscarGlobal(this.value)" style="flex:1;background:#080b12;border:1px solid #2a3347;border-radius:20px;padding:8px 14px;color:#e2e8f0;font-size:13px;outline:none;box-sizing:border-box;">
+        <button onclick="cerrarBusquedaGlobal()" id="btn-cerrar-busqueda" style="display:none;background:none;border:none;color:#64748b;font-size:20px;cursor:pointer;">✕</button>
+      </div>
+      <div id="resultados-globales" style="display:none;margin-top:8px;max-height:50vh;overflow-y:auto;"></div>
+    </div>
+    <input type="search" id="buscar-h" placeholder="🔍 Buscar cliente o guía..." oninput="filtrarHistorial()" class="edit-input" style="margin-bottom:10px;font-size:14px;padding:8px 4px;">
+    <div class="filtro-wrap">
+      <button class="filtro-btn active" data-filtro="todos" onclick="cargarHistorial('todos')">Todos</button>
+      <button class="filtro-btn" data-filtro="entregado" onclick="cargarHistorial('entregado')">Entregados</button>
+      <button class="filtro-btn" data-filtro="no" onclick="cargarHistorial('no')">No entregados</button>
+    </div>
+    <!-- Filtro calendario Historial -->
+    <div style="background:#0f1320;border-radius:12px;padding:12px;margin-bottom:14px;border:1px solid #1a2035;">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <div style="flex:1;">
+          <div style="font-size:9px;color:var(--muted);font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-bottom:4px;">📅 Desde</div>
+          <input type="date" id="hist-fecha-desde" class="edit-input" style="margin-bottom:0;font-size:13px;" onchange="filtrarHistorial()">
+        </div>
+        <div style="flex:1;">
+          <div style="font-size:9px;color:var(--muted);font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-bottom:4px;">📅 Hasta</div>
+          <input type="date" id="hist-fecha-hasta" class="edit-input" style="margin-bottom:0;font-size:13px;" onchange="filtrarHistorial()">
+        </div>
+        <button onclick="limpiarFiltroHistorial()" style="background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer;padding:4px;margin-top:14px;" title="Limpiar">✕</button>
+      </div>
+    </div>
+    <div id="hist-empty-fecha" style="display:none;text-align:center;padding:32px 16px;color:var(--muted);font-size:14px;">
+      📭 No hay guías en esta fecha
+    </div>
+    <div id="list-h"></div>
+  </div>
+
+  <!-- ANALÍTICA -->
+  <div id="p-v" class="panel">
+    <div class="section-title">Analítica <span>✦</span></div>
+    <div style="display:flex;align-items:center;justify-content:space-between;background:white;border-radius:12px;padding:10px 16px;margin-bottom:14px;box-shadow:0 2px 8px rgba(0,0,0,0.05);">
+      <button onclick="cambiarMesAnalítica(-1)" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--orange);padding:0 8px;">‹</button>
+      <span id="mes-label-analitica" style="font-family:'Cormorant Garamond',serif;font-size:18px;font-weight:700;color:var(--black);text-transform:capitalize;">—</span>
+      <button onclick="cambiarMesAnalítica(1)" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--orange);padding:0 8px;">›</button>
+    </div>
+    <div class="stat-grid">
+      <div class="stat-box"><div class="stat-num" id="stat-total">—</div><div class="stat-label">Total histórico</div></div>
+      <div class="stat-box"><div class="stat-num" id="stat-mes">—</div><div class="stat-label">Este mes</div></div>
+    </div>
+    <div class="stat-grid" style="grid-template-columns:1fr;">
+      <div class="stat-box green"><div class="stat-num" id="stat-var" style="font-size:24px;">—</div><div class="stat-label">vs. mes anterior</div></div>
+    </div>
+    <div class="chart-wrap">
+      <div class="chart-title" id="chart-depto-title">🥧 Envíos por departamento</div>
+      <canvas id="deptoChart" height="240"></canvas>
+      <div id="depto-leyenda" style="margin-top:10px;"></div>
+    </div>
+    <div class="chart-wrap">
+      <div class="chart-title">🏆 Top 5 departamentos</div>
+      <div id="ranking-deptos"></div>
+    </div>
+    <div class="ia-box">
+      <div class="ia-title">✨ Consejos de IA</div>
+      <div id="ia-consejos"><div class="ia-loading">Analizando datos...</div></div>
+    </div>
+    <div class="chart-wrap">
+      <div class="chart-title">⚡ Tasa de entrega por tiempo</div>
+      <canvas id="tasaChart" height="200"></canvas>
+      <div id="tasa-leyenda" style="display:flex;justify-content:center;gap:16px;margin-top:8px;font-size:11px;flex-wrap:wrap;"></div>
+    </div>
+    <div class="chart-wrap">
+      <div class="chart-title">📊 Este mes vs mes anterior</div>
+      <canvas id="comparaChart" height="200"></canvas>
+    </div>
+    <div class="chart-wrap">
+      <div class="chart-title">💳 COD vs Estándar</div>
+      <canvas id="codChart" height="220"></canvas>
+      <div id="cod-leyenda" style="display:flex;justify-content:center;gap:24px;margin-top:10px;font-size:12px;"></div>
+    </div>
+    <div class="chart-wrap">
+      <div class="chart-title">📈 Histórico de entregas</div>
+      <canvas id="ventasChart" height="220"></canvas>
+    </div>
+  </div>
+</div><!-- /app-root -->
+<script>
+document.addEventListener("DOMContentLoaded", function(){
+  _initAuth();
+});
+</script>
+
+<script>
+// ── FONDO TECNOLÓGICO LOGIN ──────────────────────────────────────────
+(function() {
+  function initAuthBg() {
+    const canvas = document.getElementById('auth-bg-canvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    let w, h, points = [], animId;
+
+    function resize() {
+      w = canvas.width = canvas.offsetWidth;
+      h = canvas.height = canvas.offsetHeight;
+    }
+
+    function crearPuntos() {
+      points = [];
+      const cols = Math.ceil(w / 60), rows = Math.ceil(h / 60);
+      for (let i = 0; i <= cols; i++) {
+        for (let j = 0; j <= rows; j++) {
+          points.push({
+            x: i * 60, y: j * 60,
+            vx: (Math.random() - 0.5) * 0.4,
+            vy: (Math.random() - 0.5) * 0.4,
+            ox: i * 60, oy: j * 60,
+            size: Math.random() > 0.85 ? 2.5 : 1
+          });
+        }
+      }
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, w, h);
+      // Mover puntos
+      points.forEach(p => {
+        p.x += p.vx; p.y += p.vy;
+        if (Math.abs(p.x - p.ox) > 20) p.vx *= -1;
+        if (Math.abs(p.y - p.oy) > 20) p.vy *= -1;
+      });
+      // Líneas entre puntos cercanos
+      ctx.lineWidth = 0.4;
+      for (let i = 0; i < points.length; i++) {
+        for (let j = i + 1; j < points.length; j++) {
+          const dx = points[i].x - points[j].x, dy = points[i].y - points[j].y;
+          const dist = Math.sqrt(dx*dx + dy*dy);
+          if (dist < 90) {
+            const alpha = (1 - dist / 90) * 0.6;
+            ctx.strokeStyle = `rgba(249,115,22,${alpha})`;
+            ctx.beginPath();
+            ctx.moveTo(points[i].x, points[i].y);
+            ctx.lineTo(points[j].x, points[j].y);
+            ctx.stroke();
+          }
+        }
+      }
+      // Puntos
+      points.forEach(p => {
+        ctx.fillStyle = p.size > 1.5 ? 'rgba(249,115,22,0.9)' : 'rgba(249,115,22,0.5)';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      animId = requestAnimationFrame(draw);
+    }
+
+    // Observar cuando auth-screen se hace visible
+    const observer = new MutationObserver(() => {
+      const visible = document.getElementById('auth-screen')?.style.display !== 'none';
+      if (visible && !animId) { resize(); crearPuntos(); draw(); }
+      else if (!visible && animId) { cancelAnimationFrame(animId); animId = null; }
+    });
+    const el = document.getElementById('auth-screen');
+    if (el) observer.observe(el, { attributes: true, attributeFilter: ['style'] });
+    window.addEventListener('resize', () => { resize(); crearPuntos(); });
+  }
+  document.addEventListener('DOMContentLoaded', initAuthBg);
+})();
+</script>
+</body>
+</html>
